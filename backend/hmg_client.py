@@ -42,11 +42,15 @@ SUPPORTED_REGIONS: tuple[dict[str, str], ...] = (
     {"code": "TR", "label": "Turkey (TR)"},
 )
 
-EU_EEA_ISO_CODES: frozenset[str] = frozenset(
+EUROPEAN_ISO_CODES: frozenset[str] = frozenset(
     {
+        # EU / EEA
         "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI",
         "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT",
         "NL", "PL", "PT", "RO", "SE", "SI", "SK", "IS", "LI", "NO",
+        # Other European countries served by the EU updater portal
+        "AD", "AL", "BA", "BY", "CH", "FO", "GB", "GG", "GI", "IM",
+        "JE", "MC", "MD", "ME", "MK", "RS", "SM", "UA", "UK", "VA", "XK",
     }
 )
 
@@ -301,7 +305,7 @@ class HmgClient:
     async def get_region(self) -> str:
         data = await self._request_json("GET", f"{BASE_URL}/region/status/KR")
         region = str(data["region"]).upper()
-        if region in EU_EEA_ISO_CODES:
+        if region in EUROPEAN_ISO_CODES:
             return "EU"
         return region
 

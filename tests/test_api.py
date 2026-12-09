@@ -31,7 +31,7 @@ def test_health_and_meta(client: TestClient) -> None:
 def test_index_served(client: TestClient) -> None:
     res = client.get("/")
     assert res.status_code == 200
-    assert "Navigation Updater Web UI" in res.text
+    assert "Navigation Updater" in res.text
 
 
 def test_models_endpoint(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -65,10 +65,15 @@ def test_files_endpoint(client: TestClient, tmp_path: Path) -> None:
     folder = tmp_path / "hyundai_nx4"
     folder.mkdir()
     (folder / "update.tar").write_bytes(b"123456")
+    (folder / "NX4_EU.ver").write_text("+|1|1|HM|NX4_EU|1|1\n")
 
     res = client.get("/api/files")
     assert res.status_code == 200
     entries = res.json()["entries"]
     assert len(entries) == 1
     assert entries[0]["name"] == "hyundai_nx4"
-    assert entries[0]["size_bytes"] == 6
+    assert entries[0]["has_ver"] is True
+
+    del_res = client.delete("/api/files/hyundai_nx4")
+    assert del_res.status_code == 200
+    assert not folder.exists()

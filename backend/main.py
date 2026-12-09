@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -78,9 +79,10 @@ async def list_models(
     except (HmgApiError, httpx.HTTPError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    resolved_region = str(models[0]["region"]) if models else region.upper()
     return {
         "brand": brand.lower(),
-        "region": region.upper(),
+        "region": resolved_region,
         "count": len(models),
         "models": models,
     }
@@ -134,14 +136,31 @@ async def list_downloaded_files() -> dict[str, object]:
             continue
         is_dir = entry.is_dir()
         size_bytes = _dir_size(entry) if is_dir else entry.stat().st_size
+        has_ver = is_dir and any(entry.glob("*.ver"))
         entries.append(
             {
                 "name": entry.name,
                 "is_dir": is_dir,
                 "size_bytes": size_bytes,
+                "has_ver": has_ver,
             }
         )
     return {"download_dir": str(base), "entries": entries}
+
+
+@app.delete("/api/files/{name}")
+async def delete_downloaded_file(name: str) -> dict[str, str]:
+    base = settings.download_dir
+    target = (base / name).resolve()
+    if target == base or target.parent != base:
+        raise HTTPException(status_code=400, detail="Invalid file or folder name")
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="File or folder not found")
+    if target.is_dir():
+        shutil.rmtree(target)
+    else:
+        target.unlink()
+    return {"status": "ok"}
 
 
 def _dir_size(path: Path) -> int:

@@ -3,37 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hyundai / Kia / Genesis Updater</title>
+  <title>Hyundai / Kia / Genesis Navigation Updater</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <div>
-        <h1>Navigation Updater Web UI</h1>
-        <p class="subtitle">Native Python &amp; Docker client for Hyundai / Kia / Genesis updates (no external binaries)</p>
+      <div class="brand-title">
+        <div class="logo-badge">HMG</div>
+        <div>
+          <h1>Navigation Updater</h1>
+          <p class="subtitle">Native Python &amp; Docker client for Hyundai / Kia / Genesis updates</p>
+        </div>
       </div>
-      <div id="health-pill" class="pill pill-muted">Checking status...</div>
+      <div class="topbar-meta">
+        <span id="region-pill" class="pill pill-muted hidden">Region: —</span>
+        <span id="health-pill" class="pill pill-muted">Checking status...</span>
+      </div>
     </div>
   </header>
 
   <main class="container grid-layout">
     <!-- Left / Main Column: Model Browser -->
     <section class="card">
-      <div class="card-header">
+      <div class="card-header row-between">
         <h2>1. Select Vehicle &amp; Firmware</h2>
+        <span id="models-count" class="badge badge-queued">0 models</span>
+      </div>
+
+      <div class="brand-tabs" role="tablist" aria-label="Brand">
+        <button type="button" class="tab-btn active" data-brand="hyundai">Hyundai</button>
+        <button type="button" class="tab-btn" data-brand="kia">Kia</button>
+        <button type="button" class="tab-btn" data-brand="genesis">Genesis</button>
       </div>
 
       <form id="filter-form" class="controls-row">
-        <label class="field">
-          <span>Brand</span>
-          <select id="brand-select" name="brand">
-            <option value="hyundai">Hyundai</option>
-            <option value="kia">Kia</option>
-            <option value="genesis">Genesis</option>
-          </select>
-        </label>
-
         <label class="field">
           <span>Region</span>
           <select id="region-select" name="region">
@@ -47,23 +51,27 @@
             <option value="IN">India (IN)</option>
             <option value="ID">Indonesia (ID)</option>
             <option value="JP">Japan (JP)</option>
+            <option value="RU">Russia (RU)</option>
+            <option value="TR">Turkey (TR)</option>
           </select>
         </label>
 
+        <label class="field">
+          <span>Search Models</span>
+          <div class="search-input-wrap">
+            <input
+              type="search"
+              id="model-search"
+              placeholder="Filter by model, year, or version (e.g. i30, Tucson, Ioniq)..."
+              autocomplete="off"
+            />
+          </div>
+        </label>
+
         <div class="field field-btn">
-          <button type="submit" id="load-models-btn" class="btn btn-primary">Load Models</button>
+          <button type="submit" id="load-models-btn" class="btn btn-primary">Refresh</button>
         </div>
       </form>
-
-      <div class="search-row">
-        <input
-          type="search"
-          id="model-search"
-          placeholder="Filter by model code, name, or version (e.g. Tucson, Ioniq, Kona, NX4)..."
-          autocomplete="off"
-        />
-        <span id="models-count" class="muted">0 models</span>
-      </div>
 
       <div id="models-error" class="alert alert-error hidden"></div>
 
@@ -71,15 +79,15 @@
         <table class="models-table">
           <thead>
             <tr>
+              <th>Vehicle</th>
               <th>Model ID</th>
-              <th>Name</th>
               <th>Latest Version</th>
-              <th class="col-action">Action</th>
+              <th class="col-action">Actions</th>
             </tr>
           </thead>
           <tbody id="models-tbody">
             <tr>
-              <td colspan="4" class="empty-cell">Click <strong>Load Models</strong> to fetch available firmware from Hyundai servers.</td>
+              <td colspan="4" class="empty-cell">Loading models...</td>
             </tr>
           </tbody>
         </table>
@@ -92,25 +100,26 @@
         <div class="card-header">
           <h2>2. Download Settings</h2>
         </div>
+        <div id="download-error" class="alert alert-error hidden"></div>
         <form id="download-form" class="stack-form">
           <label class="field">
             <span>Selected Model ID</span>
-            <input type="text" id="dl-model" required placeholder="Select a model or enter code" />
+            <input type="text" id="dl-model" required placeholder="Click a vehicle row or enter Model ID" />
           </label>
 
           <div class="two-col">
             <label class="field">
               <span>Subfolder (inside <code>/downloads</code>)</span>
-              <input type="text" id="dl-subdir" placeholder="e.g. hyundai_tucson or . for root" />
+              <input type="text" id="dl-subdir" placeholder="e.g. hyundai_2017_20_i30_EU" />
             </label>
             <label class="field">
               <span>Parallel Streams</span>
-              <input type="number" id="dl-concurrency" value="4" min="1" max="16" />
+              <input type="number" id="dl-concurrency" value="6" min="1" max="16" />
             </label>
           </div>
 
           <details class="advanced-box">
-            <summary>Optional overrides</summary>
+            <summary>Advanced overrides</summary>
             <div class="two-col" style="margin-top: 0.75rem;">
               <label class="field">
                 <span>Download Code</span>
@@ -128,8 +137,9 @@
       </section>
 
       <section class="card">
-        <div class="card-header">
-          <h2>3. Download Queue &amp; Logs</h2>
+        <div class="card-header row-between">
+          <h2>3. Download Queue</h2>
+          <span id="jobs-count" class="muted" style="font-size: 0.82rem;">0 active</span>
         </div>
         <div id="jobs-list" class="jobs-list">
           <p class="muted">No downloads started yet.</p>
@@ -141,7 +151,9 @@
           <h2>4. Downloaded Folders</h2>
           <button type="button" id="refresh-files-btn" class="btn btn-small">Refresh</button>
         </div>
-        <p class="muted small-note">Format your USB drive as <strong>exFAT</strong> and copy the contents of the downloaded folder to the USB root.</p>
+        <p class="muted small-note">
+          Format your USB drive as <strong>exFAT</strong> and copy the <strong>contents</strong> of the downloaded folder (including <code>.ver</code>) to the USB root.
+        </p>
         <div id="files-list" class="files-list">
           <p class="muted">Loading...</p>
         </div>

@@ -1,12 +1,16 @@
 const state = {
+  brand: "hyundai",
   models: [],
-  jobsPollTimer: null,
+  selectedModel: "",
+  lastCompletedCount: 0,
+  pollTimer: null,
 };
 
 const els = {
   healthPill: document.getElementById("health-pill"),
+  regionPill: document.getElementById("region-pill"),
+  tabBtns: document.querySelectorAll(".tab-btn"),
   filterForm: document.getElementById("filter-form"),
-  brandSelect: document.getElementById("brand-select"),
   regionSelect: document.getElementById("region-select"),
   loadModelsBtn: document.getElementById("load-models-btn"),
   modelSearch: document.getElementById("model-search"),
@@ -14,12 +18,14 @@ const els = {
   modelsError: document.getElementById("models-error"),
   modelsTbody: document.getElementById("models-tbody"),
   downloadForm: document.getElementById("download-form"),
+  downloadError: document.getElementById("download-error"),
   dlModel: document.getElementById("dl-model"),
   dlSubdir: document.getElementById("dl-subdir"),
   dlConcurrency: document.getElementById("dl-concurrency"),
   dlCode: document.getElementById("dl-code"),
   dlVersion: document.getElementById("dl-version"),
   startDlBtn: document.getElementById("start-dl-btn"),
+  jobsCount: document.getElementById("jobs-count"),
   jobsList: document.getElementById("jobs-list"),
   filesList: document.getElementById("files-list"),
   refreshFilesBtn: document.getElementById("refresh-files-btn"),
@@ -50,7 +56,7 @@ async function fetchHealth() {
     const res = await fetch("/api/health");
     const data = await res.json();
     if (data.status === "ok") {
-      els.healthPill.textContent = `Native Python ready • ${data.download_dir}`;
+      els.healthPill.textContent = `Ready • ${data.download_dir}`;
       els.healthPill.className = "pill pill-ok";
     } else {
       els.healthPill.textContent = "Backend degraded";
@@ -64,30 +70,44 @@ async function fetchHealth() {
 
 async function loadModels(event) {
   if (event) event.preventDefault();
-  const brand = els.brandSelect.value;
   const region = els.regionSelect.value;
 
   els.loadModelsBtn.disabled = true;
   els.loadModelsBtn.textContent = "Loading...";
   els.modelsError.classList.add("hidden");
+  els.modelsTbody.innerHTML =
+    '<tr><td colspan="4" class="empty-cell">Fetching models from Hyundai servers...</td></tr>';
 
   try {
     const res = await fetch(
-      `/api/models?brand=${encodeURIComponent(brand)}&region=${encodeURIComponent(region)}`
+      `/api/models?brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
     );
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.detail || "Failed to load models");
     }
     state.models = data.models || [];
+    els.regionPill.textContent =
+      region === "AUTO" ? `GeoIP → ${data.region}` : `Region: ${data.region}`;
+    els.regionPill.className = "pill pill-ok";
     renderModels();
   } catch (err) {
     els.modelsError.textContent = err.message;
     els.modelsError.classList.remove("hidden");
+    els.modelsTbody.innerHTML =
+      '<tr><td colspan="4" class="empty-cell">Could not load models. Try selecting a specific region.</td></tr>';
   } finally {
     els.loadModelsBtn.disabled = false;
-    els.loadModelsBtn.textContent = "Load Models";
+    els.loadModelsBtn.textContent = "Refresh";
   }
+}
+
+function selectModel(modelId, code) {
+  state.selectedModel = modelId;
+  els.dlModel.value = modelId;
+  els.dlCode.value = code || "";
+  els.dlSubdir.value = `${state.brand}_${modelId}`;
+  renderModels();
 }
 
 function renderModels() {
@@ -109,53 +129,54 @@ function renderModels() {
   }
 
   els.modelsTbody.innerHTML = filtered
-    .map(
-      (m) => `
-      <tr>
-        <td><code>${escapeHtml(m.model)}</code></td>
-        <td>${escapeHtml(m.name)}</td>
-        <td>${escapeHtml(m.version || "—")}</td>
-        <td class="col-action">
-          <button type="button" class="btn btn-small btn-primary select-model-btn" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
-            Select
-          </button>
-        </td>
-      </tr>
-    `
-    )
+    .map((m) => {
+      const isSelected = m.model === state.selectedModel;
+      return `
+        <tr class="${isSelected ? "selected" : ""}" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
+          <td><strong>${escapeHtml(m.name)}</strong></td>
+          <td><code>${escapeHtml(m.model)}</code></td>
+          <td><code>${escapeHtml(m.version || "—")}</code></td>
+          <td class="col-action">
+            <div class="action-group">
+              <button type="button" class="btn btn-small quick-dl-btn btn-accent" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
+                Download
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
     .join("");
 
-  document.querySelectorAll(".select-model-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
+  els.modelsTbody.querySelectorAll("tr[data-model]").forEach((row) => {
+    row.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      selectModel(row.getAttribute("data-model"), row.getAttribute("data-code"));
+    });
+  });
+
+  els.modelsTbody.querySelectorAll(".quick-dl-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
       const modelId = btn.getAttribute("data-model") || "";
       const code = btn.getAttribute("data-code") || "";
-      els.dlModel.value = modelId;
-      if (els.dlCode) els.dlCode.value = code;
-      if (!els.dlSubdir.value.trim()) {
-        els.dlSubdir.value = `${els.brandSelect.value}_${modelId}`;
-      }
-      els.dlModel.focus();
+      selectModel(modelId, code);
+      await triggerDownload({
+        brand: state.brand,
+        region: els.regionSelect.value,
+        model: modelId,
+        subdir: `${state.brand}_${modelId}`,
+        concurrency: Number(els.dlConcurrency.value) || 6,
+        download_code: code || null,
+        version: null,
+      });
     });
   });
 }
 
-async function startDownload(event) {
-  event.preventDefault();
-  const model = els.dlModel.value.trim();
-  if (!model) return;
-
+async function triggerDownload(payload) {
+  els.downloadError.classList.add("hidden");
   els.startDlBtn.disabled = true;
   try {
-    const payload = {
-      brand: els.brandSelect.value,
-      region: els.regionSelect.value,
-      model,
-      subdir: els.dlSubdir.value.trim() || null,
-      concurrency: Number(els.dlConcurrency.value) || 4,
-      download_code: els.dlCode ? (els.dlCode.value.trim() || null) : null,
-      version: els.dlVersion.value.trim() || null,
-    };
-
     const res = await fetch("/api/downloads", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -167,23 +188,57 @@ async function startDownload(event) {
     }
     await fetchJobs();
   } catch (err) {
-    alert(err.message);
+    els.downloadError.textContent = err.message;
+    els.downloadError.classList.remove("hidden");
   } finally {
     els.startDlBtn.disabled = false;
   }
+}
+
+async function startDownload(event) {
+  event.preventDefault();
+  const model = els.dlModel.value.trim();
+  if (!model) return;
+  await triggerDownload({
+    brand: state.brand,
+    region: els.regionSelect.value,
+    model,
+    subdir: els.dlSubdir.value.trim() || null,
+    concurrency: Number(els.dlConcurrency.value) || 6,
+    download_code: els.dlCode.value.trim() || null,
+    version: els.dlVersion.value.trim() || null,
+  });
 }
 
 async function fetchJobs() {
   try {
     const res = await fetch("/api/downloads");
     const data = await res.json();
-    renderJobs(data.jobs || []);
+    const jobs = data.jobs || [];
+    renderJobs(jobs);
+
+    const completedCount = jobs.filter((j) => j.status === "completed").length;
+    if (completedCount !== state.lastCompletedCount) {
+      state.lastCompletedCount = completedCount;
+      fetchFiles();
+    }
+
+    const hasActive = jobs.some((j) => j.status === "running" || j.status === "queued");
+    schedulePoll(hasActive ? 1200 : 4000);
   } catch {
-    // Ignore transient polling errors
+    schedulePoll(4000);
   }
 }
 
+function schedulePoll(ms) {
+  if (state.pollTimer) clearTimeout(state.pollTimer);
+  state.pollTimer = setTimeout(fetchJobs, ms);
+}
+
 function renderJobs(jobs) {
+  const activeCount = jobs.filter((j) => j.status === "running" || j.status === "queued").length;
+  els.jobsCount.textContent = `${activeCount} active`;
+
   if (!jobs.length) {
     els.jobsList.innerHTML = '<p class="muted">No downloads started yet.</p>';
     return;
@@ -192,7 +247,7 @@ function renderJobs(jobs) {
   els.jobsList.innerHTML = jobs
     .map((job) => {
       const active = job.status === "running" || job.status === "queued";
-      const logsText = (job.logs || []).slice(-12).join("\n");
+      const logsText = (job.logs || []).slice(-18).join("\n");
       return `
         <div class="job-card">
           <div class="job-head">
@@ -204,19 +259,26 @@ function renderJobs(jobs) {
               ${active ? "Cancel" : "Remove"}
             </button>
           </div>
-          <div class="muted" style="font-size: 0.8rem;">
-            Target: <code>${escapeHtml(job.output_dir)}</code> (${Number(job.progress || 0).toFixed(1)}%)
+          <div class="muted" style="font-size: 0.78rem;">
+            Target: <code>${escapeHtml(job.output_dir)}</code> • <strong>${Number(job.progress || 0).toFixed(1)}%</strong>
           </div>
           <div class="progress-bar">
             <div class="progress-fill" style="width: ${Math.min(100, Number(job.progress || 0))}%"></div>
           </div>
-          ${logsText ? `<pre class="job-logs">${escapeHtml(logsText)}</pre>` : ""}
+          ${
+            logsText
+              ? `<details class="job-logs-details" ${active || job.status === "failed" ? "open" : ""}>
+                   <summary>Logs (${(job.logs || []).length})</summary>
+                   <pre class="job-logs">${escapeHtml(logsText)}</pre>
+                 </details>`
+              : ""
+          }
         </div>
       `;
     })
     .join("");
 
-  document.querySelectorAll(".job-action-btn").forEach((btn) => {
+  els.jobsList.querySelectorAll(".job-action-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.getAttribute("data-id");
       await fetch(`/api/downloads/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -239,25 +301,51 @@ async function fetchFiles() {
       .map(
         (entry) => `
         <div class="file-row">
-          <span>${entry.is_dir ? "📁" : "📄"} <strong>${escapeHtml(entry.name)}</strong></span>
-          <span class="muted">${formatBytes(entry.size_bytes)}</span>
+          <div class="file-meta">
+            <span>${entry.is_dir ? "📁" : "📄"}</span>
+            <strong class="file-name" title="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</strong>
+            ${entry.has_ver ? '<span class="badge badge-completed">USB Ready</span>' : ""}
+          </div>
+          <div class="file-actions">
+            <span class="muted">${formatBytes(entry.size_bytes)}</span>
+            <button type="button" class="btn btn-small btn-danger delete-file-btn" data-name="${escapeHtml(entry.name)}">Delete</button>
+          </div>
         </div>
       `
       )
       .join("");
+
+    els.filesList.querySelectorAll(".delete-file-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const name = btn.getAttribute("data-name");
+        if (!confirm(`Delete "${name}" from downloads?`)) return;
+        await fetch(`/api/files/${encodeURIComponent(name)}`, { method: "DELETE" });
+        await fetchFiles();
+      });
+    });
   } catch {
     els.filesList.innerHTML = '<p class="muted">Unable to list downloaded files.</p>';
   }
 }
 
+els.tabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const brand = btn.getAttribute("data-brand");
+    if (!brand || brand === state.brand) return;
+    state.brand = brand;
+    state.selectedModel = "";
+    els.tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+    loadModels();
+  });
+});
+
+els.regionSelect.addEventListener("change", () => loadModels());
 els.filterForm.addEventListener("submit", loadModels);
 els.modelSearch.addEventListener("input", renderModels);
 els.downloadForm.addEventListener("submit", startDownload);
 els.refreshFilesBtn.addEventListener("click", fetchFiles);
 
 fetchHealth();
+loadModels();
 fetchJobs();
 fetchFiles();
-state.jobsPollTimer = setInterval(() => {
-  fetchJobs();
-}, 2000);

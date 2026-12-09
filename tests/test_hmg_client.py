@@ -64,7 +64,7 @@ async def test_hmg_client_get_cars_with_mock_transport() -> None:
         if request.url.path.endswith("/region/status/KR"):
             return httpx.Response(
                 200,
-                json={"respCode": "0000", "respMsg": "OK", "data": {"region": "DE", "serviceYn": "Y"}},
+                json={"respCode": "0000", "respMsg": "OK", "data": {"region": "CH", "serviceYn": "Y"}},
             )
         if request.url.path.endswith("/guid/EU"):
             return httpx.Response(
