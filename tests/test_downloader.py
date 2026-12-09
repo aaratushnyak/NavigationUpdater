@@ -15,6 +15,7 @@ def test_split_zip_extraction_and_crc32(tmp_path: Path) -> None:
     expected_crc = zlib.crc32(payload) & 0xFFFFFFFF
 
     buf = io.BytesIO()
+    buf.write(b"PK\x07\x08")
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("system.tar", payload)
     raw_zip = buf.getvalue()

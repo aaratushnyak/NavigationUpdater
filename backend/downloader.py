@@ -7,6 +7,7 @@ from bisect import bisect_right
 from collections.abc import Callable
 import io
 from pathlib import Path
+import struct
 import zipfile
 import zlib
 
@@ -133,6 +134,74 @@ def compute_crc32(path: Path) -> int:
     return crc & 0xFFFFFFFF
 
 
+def _parse_zip64_size(extra: bytes, csize: int, usize: int) -> tuple[int, int]:
+    """Extract 64-bit compressed/uncompressed sizes from ZIP64 extra field if needed."""
+    if csize != 0xFFFFFFFF and usize != 0xFFFFFFFF:
+        return csize, usize
+    pos = 0
+    while pos + 4 <= len(extra):
+        header_id, data_size = struct.unpack_from("<HH", extra, pos)
+        pos += 4
+        if header_id == 0x0001 and pos + data_size <= len(extra):
+            field = extra[pos : pos + data_size]
+            offset = 0
+            if usize == 0xFFFFFFFF and offset + 8 <= len(field):
+                usize = struct.unpack_from("<Q", field, offset)[0]
+                offset += 8
+            if csize == 0xFFFFFFFF and offset + 8 <= len(field):
+                csize = struct.unpack_from("<Q", field, offset)[0]
+            return csize, usize
+        pos += data_size
+    return csize, usize
+
+
+def _extract_split_zip(part_paths: list[Path], tmp_out: Path) -> int:
+    """Stream-extract a split zip archive (.z01..zip) without multi-disk offset bugs."""
+    with JoinedSplitFile(part_paths) as joined:
+        if joined.read(4) != b"PK\x07\x08":
+            joined.seek(0)
+        hdr = joined.read(30)
+        if len(hdr) < 30:
+            raise RuntimeError("Truncated split zip local file header")
+        magic, _ver, _flags, method, _mt, _md, _crc, csize, usize, flen, elen = struct.unpack(
+            "<4sHHHHHIIIHH", hdr
+        )
+        if magic != b"PK\x03\x04":
+            raise RuntimeError(f"Unexpected split zip header magic: {magic!r}")
+        joined.read(flen)
+        extra = joined.read(elen)
+        csize, _usize = _parse_zip64_size(extra, csize, usize)
+
+        crc = 0
+        with open(tmp_out, "wb") as dst:
+            if method == 8:
+                decomp = zlib.decompressobj(-zlib.MAX_WBITS)
+                while not decomp.eof:
+                    chunk = joined.read(CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    out = decomp.decompress(chunk)
+                    if out:
+                        dst.write(out)
+                        crc = zlib.crc32(out, crc)
+                tail = decomp.flush()
+                if tail:
+                    dst.write(tail)
+                    crc = zlib.crc32(tail, crc)
+            elif method == 0:
+                remaining = csize
+                while remaining > 0:
+                    chunk = joined.read(min(CHUNK_SIZE, remaining))
+                    if not chunk:
+                        break
+                    dst.write(chunk)
+                    crc = zlib.crc32(chunk, crc)
+                    remaining -= len(chunk)
+            else:
+                raise RuntimeError(f"Unsupported zip compression method: {method}")
+        return crc & 0xFFFFFFFF
+
+
 def extract_and_verify_sync(
     file_info: FileInfo,
     part_paths: list[Path],
@@ -145,8 +214,10 @@ def extract_and_verify_sync(
 
     if file_info.is_split:
         log_cb(f"Extracting {file_info.name} from {len(part_paths)} archive part(s)...")
-        with JoinedSplitFile(part_paths) as joined:
-            with zipfile.ZipFile(joined, "r") as zf:
+        if len(part_paths) > 1:
+            actual_crc = _extract_split_zip(part_paths, tmp_out)
+        else:
+            with zipfile.ZipFile(part_paths[0], "r") as zf:
                 members = [m for m in zf.infolist() if not m.is_dir()]
                 if not members:
                     raise RuntimeError(f"Archive for {file_info.name} is empty")
