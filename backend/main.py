@@ -1,0 +1,163 @@
+"""FastAPI entrypoint for pure-Python Hyundai Updater Linux Web UI."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+import httpx
+from pydantic import BaseModel, Field
+
+from backend.config import settings
+from backend.hmg_client import (
+    SUPPORTED_BRANDS,
+    SUPPORTED_REGIONS,
+    HmgApiError,
+    HmgClient,
+)
+from backend.manager import DownloadManager
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+app = FastAPI(
+    title="Hyundai Updater Linux",
+    description="Pure Python Web UI downloader for Hyundai, Kia, and Genesis infotainment updates.",
+    version="0.2.0",
+)
+
+manager = DownloadManager()
+
+
+class DownloadRequest(BaseModel):
+    brand: str = Field(..., examples=["hyundai"])
+    model: str = Field(..., min_length=1, examples=["2022_Ioniq_5_EU"])
+    region: str = Field(default="AUTO", examples=["EU"])
+    subdir: str | None = Field(default=None, description="Subdirectory inside DOWNLOAD_DIR")
+    concurrency: int = Field(default=4, ge=1, le=16)
+    download_code: str | None = Field(default=None, description="Optional HMG downloadCode")
+    version: str | None = Field(default=None, description="Optional firmware version")
+
+
+async def fetch_models(brand: str, region: str) -> list[dict[str, object]]:
+    """Fetch vehicle models directly from HMG's map-care API."""
+    async with HmgClient(timeout=settings.request_timeout_seconds) as client:
+        cars = await client.get_cars(brand=brand, region=region)
+        return [c.to_dict() for c in cars]
+
+
+@app.get("/api/health")
+async def health() -> dict[str, object]:
+    return {
+        "status": "ok",
+        "mode": "native-python",
+        "download_dir": str(settings.download_dir),
+    }
+
+
+@app.get("/api/meta")
+async def metadata() -> dict[str, object]:
+    return {
+        "brands": list(SUPPORTED_BRANDS),
+        "regions": list(SUPPORTED_REGIONS),
+        "default_concurrency": settings.default_concurrency,
+        "download_dir": str(settings.download_dir),
+    }
+
+
+@app.get("/api/models")
+async def list_models(
+    brand: str = Query(default="hyundai"),
+    region: str = Query(default="AUTO"),
+) -> dict[str, object]:
+    try:
+        models = await fetch_models(brand=brand, region=region)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (HmgApiError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return {
+        "brand": brand.lower(),
+        "region": region.upper(),
+        "count": len(models),
+        "models": models,
+    }
+
+
+@app.get("/api/downloads")
+async def list_downloads() -> dict[str, object]:
+    return {"jobs": manager.list_jobs()}
+
+
+@app.get("/api/downloads/{job_id}")
+async def get_download(job_id: str) -> dict[str, object]:
+    job = manager.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Download job not found")
+    return job
+
+
+@app.post("/api/downloads", status_code=202)
+async def start_download(payload: DownloadRequest) -> dict[str, object]:
+    try:
+        job = await manager.start_download(
+            brand=payload.brand,
+            model=payload.model,
+            region=payload.region,
+            subdir=payload.subdir,
+            concurrency=payload.concurrency,
+            download_code=payload.download_code,
+            version=payload.version,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return job.to_dict()
+
+
+@app.delete("/api/downloads/{job_id}")
+async def delete_download(job_id: str) -> dict[str, str]:
+    removed = await manager.cancel_or_remove(job_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="Download job not found")
+    return {"status": "ok"}
+
+
+@app.get("/api/files")
+async def list_downloaded_files() -> dict[str, object]:
+    base = settings.download_dir
+    base.mkdir(parents=True, exist_ok=True)
+    entries: list[dict[str, object]] = []
+    for entry in sorted(base.iterdir(), key=lambda p: p.name.lower()):
+        if entry.name.startswith("."):
+            continue
+        is_dir = entry.is_dir()
+        size_bytes = _dir_size(entry) if is_dir else entry.stat().st_size
+        entries.append(
+            {
+                "name": entry.name,
+                "is_dir": is_dir,
+                "size_bytes": size_bytes,
+            }
+        )
+    return {"download_dir": str(base), "entries": entries}
+
+
+def _dir_size(path: Path) -> int:
+    total = 0
+    for item in path.rglob("*"):
+        if item.is_file():
+            try:
+                total += item.stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+if FRONTEND_DIR.exists():
+    app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    async def index() -> FileResponse:
+        return FileResponse(FRONTEND_DIR / "index.html")

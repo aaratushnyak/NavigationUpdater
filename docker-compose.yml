@@ -1,0 +1,14 @@
+services:
+  hyundai-updater:
+    build: .
+    container_name: hyundai-updater-webui
+    ports:
+      - "8080:8080"
+    volumes:
+      # Local folder where firmware updates will be saved
+      - ./downloads:/downloads
+      # Tip: To write directly to an exFAT USB drive on Linux, mount it instead:
+      # - /media/user/USB_DRIVE:/downloads
+    environment:
+      - DOWNLOAD_CONCURRENCY=4
+    restart: unless-stopped

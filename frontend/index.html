@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hyundai / Kia / Genesis Updater</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>Navigation Updater Web UI</h1>
+        <p class="subtitle">Native Python &amp; Docker client for Hyundai / Kia / Genesis updates (no external binaries)</p>
+      </div>
+      <div id="health-pill" class="pill pill-muted">Checking status...</div>
+    </div>
+  </header>
+
+  <main class="container grid-layout">
+    <!-- Left / Main Column: Model Browser -->
+    <section class="card">
+      <div class="card-header">
+        <h2>1. Select Vehicle &amp; Firmware</h2>
+      </div>
+
+      <form id="filter-form" class="controls-row">
+        <label class="field">
+          <span>Brand</span>
+          <select id="brand-select" name="brand">
+            <option value="hyundai">Hyundai</option>
+            <option value="kia">Kia</option>
+            <option value="genesis">Genesis</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Region</span>
+          <select id="region-select" name="region">
+            <option value="AUTO">Auto (GeoIP)</option>
+            <option value="EU">Europe (EU)</option>
+            <option value="US">United States (US)</option>
+            <option value="CA">Canada (CA)</option>
+            <option value="KR">South Korea (KR)</option>
+            <option value="AU">Australia (AU)</option>
+            <option value="BR">Brazil (BR)</option>
+            <option value="IN">India (IN)</option>
+            <option value="ID">Indonesia (ID)</option>
+            <option value="JP">Japan (JP)</option>
+          </select>
+        </label>
+
+        <div class="field field-btn">
+          <button type="submit" id="load-models-btn" class="btn btn-primary">Load Models</button>
+        </div>
+      </form>
+
+      <div class="search-row">
+        <input
+          type="search"
+          id="model-search"
+          placeholder="Filter by model code, name, or version (e.g. Tucson, Ioniq, Kona, NX4)..."
+          autocomplete="off"
+        />
+        <span id="models-count" class="muted">0 models</span>
+      </div>
+
+      <div id="models-error" class="alert alert-error hidden"></div>
+
+      <div class="table-wrap">
+        <table class="models-table">
+          <thead>
+            <tr>
+              <th>Model ID</th>
+              <th>Name</th>
+              <th>Latest Version</th>
+              <th class="col-action">Action</th>
+            </tr>
+          </thead>
+          <tbody id="models-tbody">
+            <tr>
+              <td colspan="4" class="empty-cell">Click <strong>Load Models</strong> to fetch available firmware from Hyundai servers.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Right Column: Download Form, Queue & Files -->
+    <div class="side-column">
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Download Settings</h2>
+        </div>
+        <form id="download-form" class="stack-form">
+          <label class="field">
+            <span>Selected Model ID</span>
+            <input type="text" id="dl-model" required placeholder="Select a model or enter code" />
+          </label>
+
+          <div class="two-col">
+            <label class="field">
+              <span>Subfolder (inside <code>/downloads</code>)</span>
+              <input type="text" id="dl-subdir" placeholder="e.g. hyundai_tucson or . for root" />
+            </label>
+            <label class="field">
+              <span>Parallel Streams</span>
+              <input type="number" id="dl-concurrency" value="4" min="1" max="16" />
+            </label>
+          </div>
+
+          <details class="advanced-box">
+            <summary>Optional overrides</summary>
+            <div class="two-col" style="margin-top: 0.75rem;">
+              <label class="field">
+                <span>Download Code</span>
+                <input type="text" id="dl-code" placeholder="Auto-filled on select" />
+              </label>
+              <label class="field">
+                <span>Firmware Version</span>
+                <input type="text" id="dl-version" placeholder="Optional" />
+              </label>
+            </div>
+          </details>
+
+          <button type="submit" id="start-dl-btn" class="btn btn-accent">Start Download</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Download Queue &amp; Logs</h2>
+        </div>
+        <div id="jobs-list" class="jobs-list">
+          <p class="muted">No downloads started yet.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header row-between">
+          <h2>4. Downloaded Folders</h2>
+          <button type="button" id="refresh-files-btn" class="btn btn-small">Refresh</button>
+        </div>
+        <p class="muted small-note">Format your USB drive as <strong>exFAT</strong> and copy the contents of the downloaded folder to the USB root.</p>
+        <div id="files-list" class="files-list">
+          <p class="muted">Loading...</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
