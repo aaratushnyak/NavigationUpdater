@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 import httpx
 from pydantic import BaseModel, Field
@@ -175,6 +175,13 @@ def _dir_size(path: Path) -> int:
 
 
 if FRONTEND_DIR.exists():
+    @app.middleware("http")
+    async def no_cache_frontend(request: Request, call_next) -> Response:
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
+
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
