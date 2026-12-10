@@ -1,28 +1,40 @@
 # NavigationUpdater
 
-Pure Python + Docker Web UI client for downloading official **Hyundai**, **Kia**, and **Genesis** navigation and infotainment updates on **Linux** (and any platform with Docker).
+Pure Python cross-platform client (**Desktop App**, **Docker**, and **Web UI**) for downloading official **Hyundai**, **Kia**, and **Genesis** navigation and infotainment updates on **Linux**, **macOS** (Apple Silicon & Intel), and **Windows**.
 
-No Windows/macOS official app, no Wine, and no external CLI binaries required.
-
----
-
-## Features
-
-- **Direct HMG API Integration (`backend/hmg_client.py`):**
-  - Talks directly to `api.map-care.com` / `apieu.map-care.com` (`/region/status`, `/guid`, `/car/list`, `/car/download`).
-  - Handles AES-256-CBC request authentication (`Authorization: Basic ...`) and regional routing (`AUTO` GeoIP with automatic mapping for EU/EEA and other European countries like `CH`, `GB`, `UA` → `EU`, plus manual `EU`, `US`, `CA`, `KR`, `AU`, `BR`, `IN`, `ID`, `JP`, `RU`, `TR`).
-- **Parallel, Resumable Downloads & Split-Zip Extraction (`backend/downloader.py`):**
-  - Concurrent HTTP `Range` downloads with automatic retries and resume support (`.part` files).
-  - Virtual `JoinedSplitFile` streaming extractor handles multi-disk split archives (`PK\x07\x08` `.z01`..`.zip` and legacy `001`.. schemes, Deflate/Store, ZIP64) without duplicating gigabytes of data on disk.
-  - Verifies `CRC32` checksums for every extracted file, cleans up temporary archives, and writes the `.ver` manifest expected by the car head unit.
-- **Modern Web UI (`frontend/`):**
-  - Brand tabs (`Hyundai`, `Kia`, `Genesis`), GeoIP region indicator, and live search by vehicle name, model ID, or firmware version.
-  - One-click **Download** from the vehicle list or custom subfolder/concurrency settings.
-  - Live download queue with progress bar, collapsible logs, `USB Ready` status badge (`.ver` check), and folder cleanup (`Delete`).
+No official Windows/macOS desktop app, no Wine, and no external CLI binaries required.
 
 ---
 
-## Quick Start (Docker)
+## How the Data & Protocol Were Obtained
+
+The official Hyundai/Kia/Genesis *Navigation Updater* desktop application is only distributed for Windows and macOS. To build a native Linux/cross-platform Python client:
+
+1. **Official Client Inspection:** The official macOS `/Applications/Navigation Updater.app` bundle was inspected to identify the backend regional API hosts (`https://api.map-care.com` and `https://apieu.map-care.com`).
+2. **Protocol Implementation (informed by [`chenxiaolong/nudl`](https://github.com/chenxiaolong/nudl)):**
+   - **Authentication:** `POST /api/v3/car/list` and `GET /api/v3/car/download/{code}` require a `Basic` `Authorization` header containing the current `YYYYMMDDHHMMSS` timestamp encrypted with **AES-256-CBC (PKCS7)** and Base64-encoded.
+   - **GeoIP & Regions:** `GET /api/v3/region/status/KR` detects the country code; EU/EEA and non-EEA European countries (e.g., `CH`, `GB`, `UA`) are mapped to `EU` (`apieu.map-care.com`).
+   - **Session & Manifest:** `GET /api/v3/guid/{region}` returns a session GUID used to query `/car/list` (brand codes: `HM` = Hyundai, `KM` = Kia, `GN` = Genesis), and `/car/download/{downloadCode}` returns the CDN base URL, file list, sizes, split-zip naming pattern, and CRC32 checksums.
+   - **Split-Zip Streaming & Verification:** Multi-part archives (`PK\x07\x08` `.z01`..`.zip` and legacy `001`.. schemes) are streamed through `JoinedSplitFile` directly into decompression (`Deflate` / `Store` / `ZIP64`) without duplicating files on disk, verified against `CRC32`, and accompanied by the `.ver` manifest expected by the car head unit.
+
+---
+
+## Ways to Run
+
+### Option 1: Pre-built Desktop App (No Python or Docker required)
+
+Download the binary for your OS from the **[GitHub Releases](https://github.com/aaratushnyak/NavigationUpdater/releases)** page:
+
+- **Linux (`x86_64`):** `NavigationUpdater-linux-x86_64` (`chmod +x NavigationUpdater-linux-x86_64 && ./NavigationUpdater-linux-x86_64`)
+- **macOS (Apple Silicon):** `NavigationUpdater-macos-arm64.zip`
+- **macOS (Intel):** `NavigationUpdater-macos-x86_64.zip`
+- **Windows (`x86_64`):** `NavigationUpdater-windows-x86_64.exe`
+
+The desktop app opens a native window (`pywebview`), saves updates to `~/Downloads/NavigationUpdater` by default, and includes a **Choose Folder / USB** button to pick a USB drive directly.
+
+---
+
+### Option 2: Docker (Recommended for Linux / NAS / Home Server)
 
 ```bash
 git clone git@github.com:aaratushnyak/NavigationUpdater.git
@@ -32,43 +44,57 @@ docker compose up -d --build
 
 Open **http://localhost:8080** in your browser.
 
-### Preparing the USB Drive for Your Car
+To stop the container:
 
-1. Format your USB flash drive as **exFAT** (recommended for multi-GB firmware files).
-2. Either:
-   - Copy the **contents** of `./downloads/<brand>_<model>/` (including the `.ver` file) into the root of the USB drive, **or**
-   - Mount your USB drive directly to `/downloads` in `docker-compose.yml` (e.g. `/media/user/USB_DRIVE:/downloads`) and set **Subfolder** to `.` in the Web UI.
+```bash
+docker compose down
+```
 
 ---
 
-## Desktop App (Linux / macOS / Windows, no Docker)
+### Option 3: From Source — Desktop App (`pywebview`)
 
-Run natively in a desktop window using `pywebview` (includes a native **Choose Folder / USB** picker):
+Requires Python 3.11+ (and WebKit/GTK on Linux: `python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1`):
 
 ```bash
+git clone git@github.com:aaratushnyak/NavigationUpdater.git
+cd NavigationUpdater
 uv venv
 uv pip install -e ".[desktop]"
 .venv/bin/python -m backend.desktop
 ```
 
-Standalone binaries for **Linux**, **macOS**, and **Windows** are also built automatically via [`.github/workflows/build-desktop.yml`](.github/workflows/build-desktop.yml) (PyInstaller + GitHub Actions).
+---
+
+### Option 4: From Source — Web Server (`uvicorn`)
+
+```bash
+git clone git@github.com:aaratushnyak/NavigationUpdater.git
+cd NavigationUpdater
+uv venv
+uv pip install -e .
+DOWNLOAD_DIR=./downloads .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8080
+```
+
+Open **http://localhost:8080** in your browser.
 
 ---
 
-## Local Development (Web Server)
+## Preparing the USB Drive for Your Car
 
-Requires Python 3.11+:
+1. Format your USB flash drive as **exFAT** (required for multi-GB firmware files).
+2. Either:
+   - Copy the **contents** of `./downloads/<brand>_<model>/` (including the `.ver` file) into the root of the USB drive, **or**
+   - In Desktop mode, click **Choose Folder / USB** and select the USB drive directly (set **Subfolder** to `.`), **or**
+   - In `docker-compose.yml`, mount your USB drive to `/downloads` (e.g. `/media/user/USB_DRIVE:/downloads`) and set **Subfolder** to `.`.
+
+---
+
+## Running Tests
 
 ```bash
-uv venv
 uv pip install -e ".[dev]"
-DOWNLOAD_DIR=./downloads .venv/bin/uvicorn backend.main:app --reload --port 8080
-```
-
-### Running Tests
-
-```bash
-.venv/bin/pytest -v
+.venv/bin/python -m pytest -v
 ```
 
 ---
@@ -92,12 +118,15 @@ DOWNLOAD_DIR=./downloads .venv/bin/uvicorn backend.main:app --reload --port 8080
 
 ```text
 NavigationUpdater/
+├── .github/workflows/
+│   └── build-desktop.yml  # Cross-platform PyInstaller builds & GitHub Releases
 ├── backend/
-│   ├── config.py        # Environment configuration
-│   ├── downloader.py    # Async Range downloader, JoinedSplitFile, CRC32 & .ver writer
-│   ├── hmg_client.py    # Pure Python HMG map-care API client (AES-256-CBC auth)
-│   ├── main.py          # FastAPI app, no-cache static middleware & Web UI serving
-│   └── manager.py       # Background download job manager
+│   ├── config.py          # Environment & runtime configuration
+│   ├── desktop.py         # pywebview desktop launcher + native folder/USB dialog
+│   ├── downloader.py      # Async Range downloader, JoinedSplitFile, CRC32 & .ver writer
+│   ├── hmg_client.py      # Pure Python HMG map-care API client (AES-256-CBC auth)
+│   ├── main.py            # FastAPI app, no-cache static middleware & Web UI serving
+│   └── manager.py         # Background download job manager
 ├── frontend/
 │   ├── index.html
 │   ├── styles.css
