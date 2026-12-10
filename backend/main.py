@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 import sys
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
@@ -13,6 +14,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from backend.config import settings
+from backend.display_audio import fetch_display_audio_models
 from backend.hmg_client import (
     SUPPORTED_BRANDS,
     SUPPORTED_REGIONS,
@@ -45,6 +47,8 @@ class DownloadRequest(BaseModel):
     subdir: str | None = Field(default=None, description="Subdirectory inside DOWNLOAD_DIR")
     concurrency: int = Field(default=4, ge=1, le=16)
     download_code: str | None = Field(default=None, description="Optional HMG downloadCode")
+    download_url: str | None = Field(default=None, description="Direct URL for Display Audio")
+    source: Literal["navigation", "display_audio"] = Field(default="navigation")
     version: str | None = Field(default=None, description="Optional firmware version")
 
 
@@ -129,6 +133,28 @@ async def match_model_by_sw_version(
     }
 
 
+@app.get("/api/display-audio/models")
+async def list_display_audio_models(
+    brand: str = Query(default="hyundai"),
+    region: str = Query(default="AUTO"),
+) -> dict[str, object]:
+    try:
+        resolved_region, models = await fetch_display_audio_models(
+            brand=brand, region=region, timeout=settings.request_timeout_seconds
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (HmgApiError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return {
+        "brand": brand.lower(),
+        "region": resolved_region,
+        "count": len(models),
+        "models": [m.to_dict() for m in models],
+    }
+
+
 @app.get("/api/notices")
 async def list_notices(
     brand: str = Query(default="hyundai"),
@@ -172,6 +198,8 @@ async def start_download(payload: DownloadRequest) -> dict[str, object]:
             subdir=payload.subdir,
             concurrency=payload.concurrency,
             download_code=payload.download_code,
+            download_url=payload.download_url,
+            source=payload.source,
             version=payload.version,
         )
     except ValueError as exc:

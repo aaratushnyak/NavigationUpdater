@@ -1,7 +1,9 @@
 const state = {
   brand: "hyundai",
+  source: "navigation",
   models: [],
   selectedModel: "",
+  selectedDownloadUrl: "",
   lastCompletedCount: 0,
   pollTimer: null,
 };
@@ -19,6 +21,7 @@ const els = {
   healthPill: document.getElementById("health-pill"),
   regionPill: document.getElementById("region-pill"),
   tabBtns: document.querySelectorAll(".tab-btn"),
+  sourceBtns: document.querySelectorAll(".source-btn"),
   filterForm: document.getElementById("filter-form"),
   regionSelect: document.getElementById("region-select"),
   loadModelsBtn: document.getElementById("load-models-btn"),
@@ -91,8 +94,10 @@ async function loadModels(event) {
     '<tr><td colspan="4" class="empty-cell">Fetching models from Hyundai servers...</td></tr>';
 
   try {
+    const endpoint =
+      state.source === "display_audio" ? "/api/display-audio/models" : "/api/models";
     const res = await fetch(
-      `/api/models?brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
+      `${endpoint}?brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
     );
     const data = await res.json();
     if (!res.ok) {
@@ -114,8 +119,9 @@ async function loadModels(event) {
   }
 }
 
-function selectModel(modelId, code) {
+function selectModel(modelId, code, downloadUrl) {
   state.selectedModel = modelId;
+  state.selectedDownloadUrl = downloadUrl || "";
   els.dlModel.value = modelId;
   els.dlCode.value = code || "";
   els.dlSubdir.value = `${state.brand}_${modelId}`;
@@ -150,8 +156,12 @@ function renderModels() {
 
   els.modelsCount.textContent = `${filtered.length} models`;
   if (!filtered.length) {
+    const msg =
+      state.source === "display_audio" && !rawQuery
+        ? "No public Display Audio packages published for this brand/region (try US or CA)."
+        : "No matching models found.";
     els.modelsTbody.innerHTML =
-      '<tr><td colspan="4" class="empty-cell">No matching models found.</td></tr>';
+      `<tr><td colspan="4" class="empty-cell">${msg}</td></tr>`;
     return;
   }
 
@@ -160,16 +170,17 @@ function renderModels() {
       const isSelected = m.model === state.selectedModel;
       const isSwMatch = rawQuery.length >= 4 && matchesSwIdx(m, rawQuery);
       return `
-        <tr class="${isSelected ? "selected" : ""}" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
+        <tr class="${isSelected ? "selected" : ""}" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}" data-url="${escapeHtml(m.download_url || "")}">
           <td>
             <strong>${escapeHtml(m.name)}</strong>
+            ${m.dvs ? `<span class="badge badge-queued" style="margin-left: 0.35rem;">${escapeHtml(m.dvs)}</span>` : ""}
             ${isSwMatch ? '<span class="badge badge-completed" style="margin-left: 0.35rem;">SW Match</span>' : ""}
           </td>
           <td><code>${escapeHtml(m.model)}</code></td>
           <td><code>${escapeHtml(m.version || "—")}</code></td>
           <td class="col-action">
             <div class="action-group">
-              <button type="button" class="btn btn-small quick-dl-btn btn-accent" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
+              <button type="button" class="btn btn-small quick-dl-btn btn-accent" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}" data-url="${escapeHtml(m.download_url || "")}">
                 Download
               </button>
             </div>
@@ -182,7 +193,11 @@ function renderModels() {
   els.modelsTbody.querySelectorAll("tr[data-model]").forEach((row) => {
     row.addEventListener("click", (e) => {
       if (e.target.closest("button")) return;
-      selectModel(row.getAttribute("data-model"), row.getAttribute("data-code"));
+      selectModel(
+        row.getAttribute("data-model"),
+        row.getAttribute("data-code"),
+        row.getAttribute("data-url")
+      );
     });
   });
 
@@ -190,7 +205,8 @@ function renderModels() {
     btn.addEventListener("click", async () => {
       const modelId = btn.getAttribute("data-model") || "";
       const code = btn.getAttribute("data-code") || "";
-      selectModel(modelId, code);
+      const dlUrl = btn.getAttribute("data-url") || "";
+      selectModel(modelId, code, dlUrl);
       await triggerDownload({
         brand: state.brand,
         region: els.regionSelect.value,
@@ -198,6 +214,8 @@ function renderModels() {
         subdir: `${state.brand}_${modelId}`,
         concurrency: Number(els.dlConcurrency.value) || 6,
         download_code: code || null,
+        download_url: dlUrl || null,
+        source: state.source,
         version: null,
       });
     });
@@ -237,6 +255,8 @@ async function startDownload(event) {
     subdir: els.dlSubdir.value.trim() || null,
     concurrency: Number(els.dlConcurrency.value) || 6,
     download_code: els.dlCode.value.trim() || null,
+    download_url: state.selectedDownloadUrl || null,
+    source: state.source,
     version: els.dlVersion.value.trim() || null,
   });
 }
@@ -365,7 +385,20 @@ els.tabBtns.forEach((btn) => {
     if (!brand || brand === state.brand) return;
     state.brand = brand;
     state.selectedModel = "";
+    state.selectedDownloadUrl = "";
     els.tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+    loadModels();
+  });
+});
+
+els.sourceBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const source = btn.getAttribute("data-source");
+    if (!source || source === state.source) return;
+    state.source = source;
+    state.selectedModel = "";
+    state.selectedDownloadUrl = "";
+    els.sourceBtns.forEach((b) => b.classList.toggle("active", b === btn));
     loadModels();
   });
 });

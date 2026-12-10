@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NavigationUpdater</title>
   <link rel="icon" type="image/png" href="/static/icon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=13" />
+  <link rel="stylesheet" href="/static/styles.css?v=14" />
 </head>
 <body>
   <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
@@ -68,6 +68,11 @@
         <button type="button" class="tab-btn active" data-brand="hyundai">Hyundai</button>
         <button type="button" class="tab-btn" data-brand="kia">Kia</button>
         <button type="button" class="tab-btn" data-brand="genesis">Genesis</button>
+      </div>
+
+      <div class="source-tabs" role="tablist" aria-label="System Type">
+        <button type="button" class="source-btn active" data-source="navigation">Navigation (exFAT)</button>
+        <button type="button" class="source-btn" data-source="display_audio">Display Audio (Non-Nav / FAT32)</button>
       </div>
 
       <form id="filter-form" class="controls-row">
@@ -194,6 +199,6 @@
     </div>
   </main>
 
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=14"></script>
 </body>
 </html>
