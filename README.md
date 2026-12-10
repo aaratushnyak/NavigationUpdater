@@ -154,3 +154,11 @@ NavigationUpdater/
 - **No Warranty / Limitation of Liability:** This software is provided **"AS IS"**, without warranty of any kind, express or implied. **The author assumes no responsibility or liability** for any direct or indirect damages, data loss, bricked/malfunctioning vehicle infotainment units, or any other issues arising from the use of this software or the installation of firmware updates. You use this tool entirely at your own risk.
 - **Copying & Distribution:** You may copy, fork, modify, and redistribute the source code and binaries of **NavigationUpdater** under the **MIT License**, **provided that you include a clear attribution/link to the original repository ([github.com/aaratushnyak/NavigationUpdater](https://github.com/aaratushnyak/NavigationUpdater))**, preserve the copyright/license notice, and keep this disclaimer intact. This repository does **not** host or redistribute any proprietary Hyundai, Kia, or Genesis firmware files — the client downloads official unmodified packages directly from HMG's public update servers for your own personal use.
 
+---
+
+## Support / Donate
+
+If you find **NavigationUpdater** useful, you can support the author here:
+- **Monobank Jar:** https://send.monobank.ua/jar/8UXC7GaKjq
+
+
