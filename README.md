@@ -142,9 +142,13 @@ NavigationUpdater/
 
 ---
 
-## Disclaimer & Distribution
+## Disclaimer, Attribution & Distribution
 
 - **Unofficial Tool:** This project is an independent, unofficial client and is **not affiliated with, endorsed by, or supported by Hyundai Motor Group, Hyundai, Kia, or Genesis**. All trademarks, firmware images, and map data remain the property of their respective owners.
+- **Official Original Software & Protocol References:**
+  - Official update portals & desktop software: [update.hyundai.com](https://update.hyundai.com/), [update.kia.com](https://update.kia.com/), [update.genesis.com](https://update.genesis.com/).
+  - Protocol research & inspiration: [`chenxiaolong/nudl`](https://github.com/chenxiaolong/nudl).
+  - Original repository of this client: [github.com/aaratushnyak/NavigationUpdater](https://github.com/aaratushnyak/NavigationUpdater).
 - **No Warranty / Limitation of Liability:** This software is provided **"AS IS"**, without warranty of any kind, express or implied. **The author assumes no responsibility or liability** for any direct or indirect damages, data loss, bricked/malfunctioning vehicle infotainment units, or any other issues arising from the use of this software or the installation of firmware updates. You use this tool entirely at your own risk.
-- **Distribution:** You may freely use, modify, and redistribute the source code and binaries of **NavigationUpdater** under the terms of the **MIT License** (provided this disclaimer and copyright notice are preserved). This repository does **not** host or redistribute any proprietary Hyundai, Kia, or Genesis firmware files — the client downloads official unmodified packages directly from HMG's public update servers for your own personal use.
+- **Copying & Distribution:** You may copy, fork, modify, and redistribute the source code and binaries of **NavigationUpdater** under the **MIT License**, **provided that you include a clear attribution/link to the original repository ([github.com/aaratushnyak/NavigationUpdater](https://github.com/aaratushnyak/NavigationUpdater))**, preserve the copyright/license notice, and keep this disclaimer intact. This repository does **not** host or redistribute any proprietary Hyundai, Kia, or Genesis firmware files — the client downloads official unmodified packages directly from HMG's public update servers for your own personal use.
 
