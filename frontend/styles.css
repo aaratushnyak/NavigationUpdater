@@ -62,17 +62,11 @@ code {
   gap: 0.85rem;
 }
 
-.logo-badge {
+.logo-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--primary), #6366f1);
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 0.82rem;
-  letter-spacing: 0.04em;
-  color: #fff;
+  object-fit: cover;
   flex-shrink: 0;
 }
 

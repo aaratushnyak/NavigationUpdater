@@ -8,8 +8,8 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
-from cryptography.hazmat.primitives import padding
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import pad
 import httpx
 
 BASE_URL = "https://api.map-care.com/api/v3"
@@ -71,12 +71,8 @@ def make_authorization_header(timestamp: datetime | None = None) -> str:
     dt = timestamp or datetime.now()
     plaintext = dt.strftime("%Y%m%d%H%M%S").encode("ascii")
 
-    padder = padding.PKCS7(128).padder()
-    padded = padder.update(plaintext) + padder.finalize()
-
-    cipher = Cipher(algorithms.AES(AES_KEY), modes.CBC(AES_IV))
-    encryptor = cipher.encryptor()
-    encrypted = encryptor.update(padded) + encryptor.finalize()
+    cipher = AES.new(AES_KEY, AES.MODE_CBC, iv=AES_IV)
+    encrypted = cipher.encrypt(pad(plaintext, AES.block_size))
 
     return f"Basic {base64.b64encode(encrypted).decode('ascii')}"
 

@@ -33,18 +33,22 @@ jobs:
           - os: ubuntu-latest
             artifact_name: NavigationUpdater-linux-x86_64
             add_data: "frontend:frontend"
+            icon: "assets/icon.png"
             windowed: ""
           - os: macos-latest
             artifact_name: NavigationUpdater-macos-arm64
             add_data: "frontend:frontend"
+            icon: "assets/icon.icns"
             windowed: "--windowed"
           - os: macos-15-intel
             artifact_name: NavigationUpdater-macos-x86_64
             add_data: "frontend:frontend"
+            icon: "assets/icon.icns"
             windowed: "--windowed"
           - os: windows-latest
             artifact_name: NavigationUpdater-windows-x86_64
             add_data: "frontend;frontend"
+            icon: "assets/icon.ico"
             windowed: "--windowed"
     runs-on: ${{ matrix.os }}
     steps:
@@ -70,6 +74,7 @@ jobs:
           pyinstaller --noconfirm --clean \
             --name NavigationUpdater \
             --onefile \
+            --icon "${{ matrix.icon }}" \
             ${{ matrix.windowed }} \
             --add-data "${{ matrix.add_data }}" \
             --hidden-import uvicorn.logging \
