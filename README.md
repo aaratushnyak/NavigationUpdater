@@ -139,3 +139,12 @@ NavigationUpdater/
 ├── docker-compose.yml
 └── pyproject.toml
 ```
+
+---
+
+## Disclaimer & Distribution
+
+- **Unofficial Tool:** This project is an independent, unofficial client and is **not affiliated with, endorsed by, or supported by Hyundai Motor Group, Hyundai, Kia, or Genesis**. All trademarks, firmware images, and map data remain the property of their respective owners.
+- **No Warranty / Limitation of Liability:** This software is provided **"AS IS"**, without warranty of any kind, express or implied. **The author assumes no responsibility or liability** for any direct or indirect damages, data loss, bricked/malfunctioning vehicle infotainment units, or any other issues arising from the use of this software or the installation of firmware updates. You use this tool entirely at your own risk.
+- **Distribution:** You may freely use, modify, and redistribute the source code and binaries of **NavigationUpdater** under the terms of the **MIT License** (provided this disclaimer and copyright notice are preserved). This repository does **not** host or redistribute any proprietary Hyundai, Kia, or Genesis firmware files — the client downloads official unmodified packages directly from HMG's public update servers for your own personal use.
+
