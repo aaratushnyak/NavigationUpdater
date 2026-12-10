@@ -31,22 +31,22 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            artifact_name: NavigationUpdater-linux-x86_64
+            platform: linux-x86_64
             add_data: "frontend:frontend"
             icon: "assets/icon.png"
             windowed: ""
           - os: macos-latest
-            artifact_name: NavigationUpdater-macos-arm64
+            platform: macos-arm64
             add_data: "frontend:frontend"
             icon: "assets/icon.icns"
             windowed: "--windowed"
           - os: macos-15-intel
-            artifact_name: NavigationUpdater-macos-x86_64
+            platform: macos-x86_64
             add_data: "frontend:frontend"
             icon: "assets/icon.icns"
             windowed: "--windowed"
           - os: windows-latest
-            artifact_name: NavigationUpdater-windows-x86_64
+            platform: windows-x86_64
             add_data: "frontend;frontend"
             icon: "assets/icon.ico"
             windowed: "--windowed"
@@ -56,6 +56,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Resolve version string
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install Linux WebKit dependencies
         if: runner.os == 'Linux'
@@ -83,19 +93,24 @@ jobs:
             --hidden-import uvicorn.lifespan.on \
             backend/desktop.py
 
-      - name: Package macOS .app
-        if: runner.os == 'macOS'
+      - name: Package versioned artifact
+        shell: bash
         run: |
-          ditto -c -k --sequesterRsrc --keepParent dist/NavigationUpdater.app dist/${{ matrix.artifact_name }}.zip
+          VER="${{ steps.meta.outputs.version }}"
+          PLAT="${{ matrix.platform }}"
+          if [[ "${RUNNER_OS}" == "macOS" ]]; then
+            ditto -c -k --sequesterRsrc --keepParent dist/NavigationUpdater.app "dist/NavigationUpdater-${VER}-${PLAT}.zip"
+          elif [[ "${RUNNER_OS}" == "Windows" ]]; then
+            mv dist/NavigationUpdater.exe "dist/NavigationUpdater-${VER}-${PLAT}.exe"
+          else
+            mv dist/NavigationUpdater "dist/NavigationUpdater-${VER}-${PLAT}"
+          fi
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: |
-            dist/NavigationUpdater
-            dist/NavigationUpdater.exe
-            dist/${{ matrix.artifact_name }}.zip
+          name: NavigationUpdater-${{ steps.meta.outputs.version }}-${{ matrix.platform }}
+          path: dist/NavigationUpdater-${{ steps.meta.outputs.version }}-${{ matrix.platform }}*
           if-no-files-found: error
 
   release:
@@ -110,10 +125,7 @@ jobs:
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
-          cp artifacts/NavigationUpdater-linux-x86_64/NavigationUpdater release-assets/NavigationUpdater-linux-x86_64
-          cp artifacts/NavigationUpdater-windows-x86_64/NavigationUpdater.exe release-assets/NavigationUpdater-windows-x86_64.exe
-          cp artifacts/NavigationUpdater-macos-arm64/NavigationUpdater-macos-arm64.zip release-assets/NavigationUpdater-macos-arm64.zip
-          cp artifacts/NavigationUpdater-macos-x86_64/NavigationUpdater-macos-x86_64.zip release-assets/NavigationUpdater-macos-x86_64.zip
+          cp artifacts/*/* release-assets/
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
