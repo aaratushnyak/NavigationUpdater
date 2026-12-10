@@ -38,6 +38,10 @@ jobs:
             artifact_name: NavigationUpdater-macos-arm64
             add_data: "frontend:frontend"
             windowed: "--windowed"
+          - os: macos-15-intel
+            artifact_name: NavigationUpdater-macos-x86_64
+            add_data: "frontend:frontend"
+            windowed: "--windowed"
           - os: windows-latest
             artifact_name: NavigationUpdater-windows-x86_64
             add_data: "frontend;frontend"
@@ -104,6 +108,7 @@ jobs:
           cp artifacts/NavigationUpdater-linux-x86_64/NavigationUpdater release-assets/NavigationUpdater-linux-x86_64
           cp artifacts/NavigationUpdater-windows-x86_64/NavigationUpdater.exe release-assets/NavigationUpdater-windows-x86_64.exe
           cp artifacts/NavigationUpdater-macos-arm64/NavigationUpdater-macos-arm64.zip release-assets/NavigationUpdater-macos-arm64.zip
+          cp artifacts/NavigationUpdater-macos-x86_64/NavigationUpdater-macos-x86_64.zip release-assets/NavigationUpdater-macos-x86_64.zip
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
