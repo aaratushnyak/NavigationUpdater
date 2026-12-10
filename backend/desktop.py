@@ -71,9 +71,9 @@ def main() -> None:
     window = webview.create_window(
         "NavigationUpdater",
         f"http://127.0.0.1:{port}",
-        width=1280,
-        height=840,
-        min_size=(960, 680),
+        width=1440,
+        height=920,
+        min_size=(1100, 760),
         js_api=api,
     )
     api.attach(window)

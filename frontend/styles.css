@@ -89,13 +89,13 @@ code {
 
 .grid-layout {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  grid-template-columns: minmax(0, 1.3fr) minmax(380px, 1fr);
   gap: 1.25rem;
   align-items: start;
-  padding-bottom: 2.5rem;
+  padding-bottom: 1.5rem;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 920px) {
   .grid-layout {
     grid-template-columns: 1fr;
   }
@@ -165,7 +165,7 @@ code {
 
 .controls-row {
   display: grid;
-  grid-template-columns: 180px 1fr auto;
+  grid-template-columns: minmax(175px, 210px) minmax(0, 1fr) auto;
   gap: 0.7rem;
   align-items: end;
   margin-bottom: 0.9rem;
@@ -206,9 +206,26 @@ select {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 0.52rem 0.65rem;
+  padding: 0 0.65rem;
+  height: 38px;
   font-size: 0.9rem;
+  line-height: 1.2;
   width: 100%;
+  box-sizing: border-box;
+}
+
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b9bb0' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  cursor: pointer;
+}
+
+.controls-row .btn {
+  height: 38px;
 }
 
 input:focus,
@@ -317,7 +334,8 @@ select:focus {
 }
 
 .table-wrap {
-  max-height: 620px;
+  max-height: calc(100vh - 285px);
+  min-height: 420px;
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
