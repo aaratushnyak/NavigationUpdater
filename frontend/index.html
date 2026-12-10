@@ -4,9 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NavigationUpdater</title>
-  <link rel="stylesheet" href="/static/styles.css?v=3" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
 </head>
 <body>
+  <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
+    <div class="modal-card">
+      <h2 id="disclaimer-title">Disclaimer, Attribution &amp; Distribution</h2>
+      <div class="modal-body">
+        <p><strong>Unofficial Tool:</strong> This application is an independent, unofficial client and is <strong>not affiliated with, endorsed by, or supported by Hyundai Motor Group, Hyundai, Kia, or Genesis</strong>. All trademarks, firmware images, and map data belong to their respective owners.</p>
+        <p><strong>Original Sources:</strong> Official portals (<a href="https://update.hyundai.com/" target="_blank" rel="noreferrer">update.hyundai.com</a>, <a href="https://update.kia.com/" target="_blank" rel="noreferrer">update.kia.com</a>, <a href="https://update.genesis.com/" target="_blank" rel="noreferrer">update.genesis.com</a>), protocol research (<a href="https://github.com/chenxiaolong/nudl" target="_blank" rel="noreferrer">chenxiaolong/nudl</a>), and original repository (<a href="https://github.com/aaratushnyak/NavigationUpdater" target="_blank" rel="noreferrer">github.com/aaratushnyak/NavigationUpdater</a>).</p>
+        <p><strong>No Warranty / Limitation of Liability:</strong> This software is provided <strong>"AS IS"</strong>, without warranty of any kind. <strong>The author assumes no responsibility or liability</strong> for any damages, data loss, or malfunctioning/bricked vehicle infotainment units resulting from using this software or installing firmware updates. You use this tool entirely at your own risk.</p>
+        <p><strong>Copying &amp; Distribution:</strong> Copying, forking, or redistributing this app is permitted under the MIT License provided you keep attribution/link to the original repository and this disclaimer intact. No proprietary firmware is hosted or redistributed by this app.</p>
+      </div>
+      <label class="modal-check">
+        <input type="checkbox" id="disclaimer-checkbox" />
+        <span>Я розумію вище написане / I understand the above terms</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="disclaimer-accept-btn" class="btn btn-primary" disabled>Continue</button>
+      </div>
+    </div>
+  </div>
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-title">
@@ -162,6 +180,6 @@
     </div>
   </main>
 
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

@@ -7,6 +7,9 @@ const state = {
 };
 
 const els = {
+  disclaimerModal: document.getElementById("disclaimer-modal"),
+  disclaimerCheckbox: document.getElementById("disclaimer-checkbox"),
+  disclaimerAcceptBtn: document.getElementById("disclaimer-accept-btn"),
   chooseDirBtn: document.getElementById("choose-dir-btn"),
   healthPill: document.getElementById("health-pill"),
   regionPill: document.getElementById("region-pill"),
@@ -360,6 +363,16 @@ if (els.chooseDirBtn) {
       await fetchHealth();
       await fetchFiles();
     }
+  });
+}
+
+if (els.disclaimerCheckbox && els.disclaimerAcceptBtn && els.disclaimerModal) {
+  els.disclaimerCheckbox.addEventListener("change", () => {
+    els.disclaimerAcceptBtn.disabled = !els.disclaimerCheckbox.checked;
+  });
+  els.disclaimerAcceptBtn.addEventListener("click", () => {
+    if (!els.disclaimerCheckbox.checked) return;
+    els.disclaimerModal.classList.add("hidden");
   });
 }
 

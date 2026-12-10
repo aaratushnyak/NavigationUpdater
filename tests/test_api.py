@@ -32,6 +32,7 @@ def test_index_served(client: TestClient) -> None:
     res = client.get("/")
     assert res.status_code == 200
     assert "NavigationUpdater" in res.text
+    assert "disclaimer-modal" in res.text
 
 
 def test_models_endpoint(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
