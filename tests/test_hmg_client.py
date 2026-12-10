@@ -89,10 +89,27 @@ async def test_hmg_client_get_cars_with_mock_transport() -> None:
                                 "dvcName": "Tucson\u00a0(NX4)",
                                 "vclName": "Tucson",
                                 "swVers": ["NX4_E.EUR.S5W_L.001"],
+                                "swVerIdxs": ["NX4_E.EUR.S5W_L.???"],
                                 "mcode": "42",
                             }
                         ]
                     },
+                },
+            )
+        if request.url.path.endswith("/notice/HM/EU/EN"):
+            return httpx.Response(
+                200,
+                json={
+                    "respCode": "0000",
+                    "respMsg": "success",
+                    "data": [
+                        {
+                            "title": "2026 November infotainment update",
+                            "pubDate": "2026-11-26",
+                            "noticeUrl": "https://update.hyundai.com/EU/EN/updateNoticeView/Oyg7MO",
+                            "noticeListUrl": "https://update.hyundai.com/EU/EN/updateNoticeList",
+                        }
+                    ],
                 },
             )
         raise AssertionError(f"Unexpected URL: {request.url}")
@@ -104,3 +121,9 @@ async def test_hmg_client_get_cars_with_mock_transport() -> None:
         assert cars[0].model == "NX4_EU"
         assert cars[0].name == "Tucson (NX4)"
         assert cars[0].download_code == "CODE123"
+        assert cars[0].matches_sw_version("NX4_E.EUR.S5W_L.999") is True
+        assert cars[0].matches_sw_version("PD.EUR.SOP.017") is False
+
+        notices = await client.get_notices("hyundai", "EU")
+        assert len(notices) == 1
+        assert notices[0].title == "2026 November infotainment update"

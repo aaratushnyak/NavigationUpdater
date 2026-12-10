@@ -55,6 +55,13 @@ async def fetch_models(brand: str, region: str) -> list[dict[str, object]]:
         return [c.to_dict() for c in cars]
 
 
+async def fetch_notices(brand: str, region: str) -> list[dict[str, str]]:
+    """Fetch official release notices from HMG's map-care API."""
+    async with HmgClient(timeout=settings.request_timeout_seconds) as client:
+        notices = await client.get_notices(brand=brand, region=region)
+        return [n.to_dict() for n in notices]
+
+
 @app.get("/api/health")
 async def health() -> dict[str, object]:
     return {
@@ -94,6 +101,51 @@ async def list_models(
         "region": resolved_region,
         "count": len(models),
         "models": models,
+    }
+
+
+@app.get("/api/models/match")
+async def match_model_by_sw_version(
+    sw_ver: str = Query(..., min_length=3, description="Software version string from car head unit"),
+    brand: str = Query(default="hyundai"),
+    region: str = Query(default="AUTO"),
+) -> dict[str, object]:
+    try:
+        async with HmgClient(timeout=settings.request_timeout_seconds) as client:
+            cars = await client.get_cars(brand=brand, region=region)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (HmgApiError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    matched = [c.to_dict() for c in cars if c.matches_sw_version(sw_ver)]
+    resolved_region = cars[0].region if cars else region.upper()
+    return {
+        "brand": brand.lower(),
+        "region": resolved_region,
+        "sw_ver": sw_ver,
+        "count": len(matched),
+        "models": matched,
+    }
+
+
+@app.get("/api/notices")
+async def list_notices(
+    brand: str = Query(default="hyundai"),
+    region: str = Query(default="AUTO"),
+) -> dict[str, object]:
+    try:
+        notices = await fetch_notices(brand=brand, region=region)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (HmgApiError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return {
+        "brand": brand.lower(),
+        "region": region.upper(),
+        "count": len(notices),
+        "notices": notices,
     }
 
 

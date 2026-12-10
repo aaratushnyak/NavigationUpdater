@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NavigationUpdater</title>
   <link rel="icon" type="image/png" href="/static/icon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=12" />
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
 </head>
 <body>
   <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
@@ -26,6 +26,18 @@
       </div>
     </div>
   </div>
+  <div id="notices-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="notices-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <h2 id="notices-title">Official Release Notes</h2>
+        <button type="button" id="notices-close-btn" class="btn btn-small">Close</button>
+      </div>
+      <div id="notices-body" class="notices-list">
+        <p class="muted">Loading release notes...</p>
+      </div>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-title">
@@ -36,6 +48,7 @@
         </div>
       </div>
       <div class="topbar-meta">
+        <button type="button" id="notices-btn" class="btn btn-small">Release Notes</button>
         <button type="button" id="choose-dir-btn" class="btn btn-small hidden">Choose Folder / USB</button>
         <span id="region-pill" class="pill pill-muted hidden">Region: —</span>
         <span id="health-pill" class="pill pill-muted">Checking status...</span>
@@ -82,7 +95,7 @@
             <input
               type="search"
               id="model-search"
-              placeholder="Filter by model, year, or version (e.g. i30, Tucson, Ioniq)..."
+              placeholder="Filter by model, year, or paste car SW version (e.g. BC3.EUR.S5W_L...)"
               autocomplete="off"
             />
           </div>
@@ -181,6 +194,6 @@
     </div>
   </main>
 
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>

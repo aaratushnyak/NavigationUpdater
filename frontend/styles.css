@@ -620,3 +620,32 @@ select:focus {
   justify-content: flex-end;
   margin-top: 1rem;
 }
+
+.notices-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.notice-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.notice-item a {
+  color: #60a5fa;
+  font-size: 0.83rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.notice-item a:hover {
+  text-decoration: underline;
+}

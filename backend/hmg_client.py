@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 from datetime import datetime
+from fnmatch import fnmatchcase
 from typing import Any
 from urllib.parse import quote
 
@@ -236,11 +237,22 @@ class VehicleModel:
     vcl_name: str
     version: str
     versions: list[str]
+    sw_ver_idxs: list[str]
     brand: str
     brand_code: str
     region: str
     download_code: str
     mcode: str
+
+    def matches_sw_version(self, sw_ver: str) -> bool:
+        """Return True if `sw_ver` matches any `swVerIdxs` glob pattern or known version."""
+        needle = sw_ver.strip().upper()
+        if not needle:
+            return False
+        for pattern in self.sw_ver_idxs:
+            if fnmatchcase(needle, pattern.upper()):
+                return True
+        return any(needle == v.upper() for v in self.versions)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -249,9 +261,28 @@ class VehicleModel:
             "vcl_name": self.vcl_name,
             "version": self.version,
             "versions": self.versions,
+            "sw_ver_idxs": self.sw_ver_idxs,
             "brand": self.brand,
             "region": self.region,
             "download_code": self.download_code,
+        }
+
+
+@dataclass(frozen=True)
+class NoticeItem:
+    """Official release note / announcement from `/api/v3/notice`."""
+
+    title: str
+    pub_date: str
+    notice_url: str
+    notice_list_url: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "title": self.title,
+            "pub_date": self.pub_date,
+            "notice_url": self.notice_url,
+            "notice_list_url": self.notice_list_url,
         }
 
 
@@ -340,6 +371,7 @@ class HmgClient:
             sw_vers = [str(v) for v in car.get("swVers", []) if v]
             if not sw_vers:
                 continue
+            sw_ver_idxs = [str(p) for p in car.get("swVerIdxs", []) if p]
             dvc_name = " ".join(str(car.get("dvcName", "")).split())
             models.append(
                 VehicleModel(
@@ -348,6 +380,7 @@ class HmgClient:
                     vcl_name=car.get("vclName", ""),
                     version=sw_vers[0],
                     versions=sw_vers,
+                    sw_ver_idxs=sw_ver_idxs,
                     brand=normalized_brand,
                     brand_code=brand_code,
                     region=resolved_region,
@@ -356,6 +389,30 @@ class HmgClient:
                 )
             )
         return models
+
+    async def get_notices(
+        self, brand: str, region: str = "AUTO", lang: str = "EN"
+    ) -> list[NoticeItem]:
+        normalized_brand = brand.lower().strip()
+        if normalized_brand not in BRAND_CODES:
+            raise ValueError(f"Unsupported brand: {brand}")
+
+        brand_code = BRAND_CODES[normalized_brand]
+        resolved_region = await self.resolve_region(region)
+        url = f"{base_url_for_region(resolved_region)}/notice/{brand_code}/{resolved_region}/{lang}"
+        data = await self._request_json("GET", url, auth=True)
+        if not isinstance(data, list):
+            return []
+        return [
+            NoticeItem(
+                title=str(item.get("title", "")).strip(),
+                pub_date=str(item.get("pubDate", "")).strip(),
+                notice_url=str(item.get("noticeUrl", "")).strip(),
+                notice_list_url=str(item.get("noticeListUrl", "")).strip(),
+            )
+            for item in data
+            if isinstance(item, dict) and item.get("title")
+        ]
 
     async def get_firmware_info(self, region: str, download_code: str) -> FirmwareInfo:
         url = f"{base_url_for_region(region)}/car/download/{download_code}"

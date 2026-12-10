@@ -57,6 +57,7 @@ def test_format_version_file() -> None:
         vcl_name="Tucson",
         version="NX4_E.EUR.001",
         versions=["NX4_E.EUR.001"],
+        sw_ver_idxs=["NX4_E.EUR.???"],
         brand="hyundai",
         brand_code="HM",
         region="EU",

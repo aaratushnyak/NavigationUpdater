@@ -78,3 +78,21 @@ def test_files_endpoint(client: TestClient, tmp_path: Path) -> None:
     del_res = client.delete("/api/files/hyundai_nx4")
     assert del_res.status_code == 200
     assert not folder.exists()
+
+
+def test_notices_endpoint(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_fetch_notices(brand: str, region: str) -> list[dict[str, str]]:
+        return [
+            {
+                "title": "2026 November update",
+                "pub_date": "2026-11-26",
+                "notice_url": "https://update.hyundai.com/EU/EN/updateNoticeView/1",
+                "notice_list_url": "",
+            }
+        ]
+
+    monkeypatch.setattr(main, "fetch_notices", fake_fetch_notices)
+    res = client.get("/api/notices?brand=hyundai&region=EU")
+    assert res.status_code == 200
+    assert res.json()["count"] == 1
+    assert res.json()["notices"][0]["title"] == "2026 November update"

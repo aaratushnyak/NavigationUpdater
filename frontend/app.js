@@ -11,6 +11,10 @@ const els = {
   disclaimerModal: document.getElementById("disclaimer-modal"),
   disclaimerCheckbox: document.getElementById("disclaimer-checkbox"),
   disclaimerAcceptBtn: document.getElementById("disclaimer-accept-btn"),
+  noticesBtn: document.getElementById("notices-btn"),
+  noticesModal: document.getElementById("notices-modal"),
+  noticesCloseBtn: document.getElementById("notices-close-btn"),
+  noticesBody: document.getElementById("notices-body"),
   chooseDirBtn: document.getElementById("choose-dir-btn"),
   healthPill: document.getElementById("health-pill"),
   regionPill: document.getElementById("region-pill"),
@@ -118,14 +122,29 @@ function selectModel(modelId, code) {
   renderModels();
 }
 
+function matchGlob(value, pattern) {
+  const escaped = pattern
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replaceAll("*", ".*")
+    .replaceAll("?", ".");
+  return new RegExp(`^${escaped}$`, "i").test(value);
+}
+
+function matchesSwIdx(model, query) {
+  if (!query || !Array.isArray(model.sw_ver_idxs)) return false;
+  return model.sw_ver_idxs.some((pattern) => matchGlob(query, pattern));
+}
+
 function renderModels() {
-  const query = els.modelSearch.value.trim().toLowerCase();
+  const rawQuery = els.modelSearch.value.trim();
+  const query = rawQuery.toLowerCase();
   const filtered = state.models.filter((m) => {
     if (!query) return true;
     return (
       m.model.toLowerCase().includes(query) ||
       m.name.toLowerCase().includes(query) ||
-      m.version.toLowerCase().includes(query)
+      m.version.toLowerCase().includes(query) ||
+      matchesSwIdx(m, rawQuery)
     );
   });
 
@@ -139,9 +158,13 @@ function renderModels() {
   els.modelsTbody.innerHTML = filtered
     .map((m) => {
       const isSelected = m.model === state.selectedModel;
+      const isSwMatch = rawQuery.length >= 4 && matchesSwIdx(m, rawQuery);
       return `
         <tr class="${isSelected ? "selected" : ""}" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
-          <td><strong>${escapeHtml(m.name)}</strong></td>
+          <td>
+            <strong>${escapeHtml(m.name)}</strong>
+            ${isSwMatch ? '<span class="badge badge-completed" style="margin-left: 0.35rem;">SW Match</span>' : ""}
+          </td>
           <td><code>${escapeHtml(m.model)}</code></td>
           <td><code>${escapeHtml(m.version || "—")}</code></td>
           <td class="col-action">
@@ -377,6 +400,50 @@ if (els.disclaimerCheckbox && els.disclaimerAcceptBtn && els.disclaimerModal) {
   els.disclaimerAcceptBtn.addEventListener("click", () => {
     if (!els.disclaimerCheckbox.checked) return;
     els.disclaimerModal.classList.add("hidden");
+  });
+}
+
+async function openNoticesModal() {
+  if (!els.noticesModal || !els.noticesBody) return;
+  els.noticesModal.classList.remove("hidden");
+  els.noticesBody.innerHTML = '<p class="muted">Loading official release notes...</p>';
+  try {
+    const region = els.regionSelect.value;
+    const res = await fetch(
+      `/api/notices?brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
+    );
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || "Failed to load release notes");
+    }
+    const notices = data.notices || [];
+    if (!notices.length) {
+      els.noticesBody.innerHTML = '<p class="muted">No release notes available for this brand/region.</p>';
+      return;
+    }
+    els.noticesBody.innerHTML = notices
+      .map(
+        (n) => `
+        <div class="notice-item">
+          <div>
+            <strong>${escapeHtml(n.title)}</strong>
+            <div class="muted" style="font-size: 0.78rem;">${escapeHtml(n.pub_date)}</div>
+          </div>
+          ${n.notice_url ? `<a href="${escapeHtml(n.notice_url)}" target="_blank" rel="noreferrer">Open →</a>` : ""}
+        </div>
+      `
+      )
+      .join("");
+  } catch (err) {
+    els.noticesBody.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+if (els.noticesBtn && els.noticesModal && els.noticesCloseBtn) {
+  els.noticesBtn.addEventListener("click", openNoticesModal);
+  els.noticesCloseBtn.addEventListener("click", () => els.noticesModal.classList.add("hidden"));
+  els.noticesModal.addEventListener("click", (e) => {
+    if (e.target === els.noticesModal) els.noticesModal.classList.add("hidden");
   });
 }
 
