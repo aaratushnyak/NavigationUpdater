@@ -23,7 +23,7 @@ from backend.manager import DownloadManager
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 app = FastAPI(
-    title="Hyundai Updater Linux",
+    title="NavigationUpdater",
     description="Pure Python Web UI downloader for Hyundai, Kia, and Genesis infotainment updates.",
     version="0.2.0",
 )

@@ -1,7 +1,7 @@
 services:
-  hyundai-updater:
+  navigation-updater:
     build: .
-    container_name: hyundai-updater-webui
+    container_name: navigation-updater-webui
     ports:
       - "8080:8080"
     volumes:

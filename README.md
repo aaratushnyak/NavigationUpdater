@@ -1,4 +1,4 @@
-# HyundaiUpdaterLinux
+# NavigationUpdater
 
 Pure Python + Docker Web UI client for downloading official **Hyundai**, **Kia**, and **Genesis** navigation and infotainment updates on **Linux** (and any platform with Docker).
 
@@ -25,8 +25,8 @@ No Windows/macOS official app, no Wine, and no external CLI binaries required.
 ## Quick Start (Docker)
 
 ```bash
-git clone git@github.com:aaratushnyak/HyundaiUpdaterLinux.git
-cd HyundaiUpdaterLinux
+git clone git@github.com:aaratushnyak/NavigationUpdater.git
+cd NavigationUpdater
 docker compose up -d --build
 ```
 
@@ -77,7 +77,7 @@ DOWNLOAD_DIR=./downloads .venv/bin/uvicorn backend.main:app --reload --port 8080
 ## Project Structure
 
 ```text
-HyundaiUpdaterLinux/
+NavigationUpdater/
 ├── backend/
 │   ├── config.py        # Environment configuration
 │   ├── downloader.py    # Async Range downloader, JoinedSplitFile, CRC32 & .ver writer

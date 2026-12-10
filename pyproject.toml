@@ -1,5 +1,5 @@
 [project]
-name = "hyundai-updater-linux"
+name = "navigation-updater"
 version = "0.1.0"
 description = "Pure Python Web UI & Docker downloader for Hyundai, Kia, and Genesis navigation updates on Linux."
 readme = "README.md"
