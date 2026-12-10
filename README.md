@@ -30,6 +30,8 @@ Download the binary for your OS from the **[GitHub Releases](https://github.com/
 - **macOS (Intel):** `NavigationUpdater-macos-x86_64.zip`
 - **Windows (`x86_64`):** `NavigationUpdater-windows-x86_64.exe`
 
+> **macOS Gatekeeper Note:** Because the macOS `.app` bundle is not signed with a paid Apple Developer ID, macOS may show a warning on first launch. To open it, either run `xattr -cr ~/Downloads/NavigationUpdater.app` in Terminal, or go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
 The desktop app opens a native window (`pywebview`), saves updates to `~/Downloads/NavigationUpdater` by default, and includes a **Choose Folder / USB** button to pick a USB drive directly.
 
 ---
