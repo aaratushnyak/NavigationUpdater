@@ -22,6 +22,7 @@ const els = {
   regionPill: document.getElementById("region-pill"),
   tabBtns: document.querySelectorAll(".tab-btn"),
   sourceBtns: document.querySelectorAll(".source-btn"),
+  displayAudioBanner: document.getElementById("display-audio-banner"),
   filterForm: document.getElementById("filter-form"),
   regionSelect: document.getElementById("region-select"),
   loadModelsBtn: document.getElementById("load-models-btn"),
@@ -173,6 +174,7 @@ function renderModels() {
         <tr class="${isSelected ? "selected" : ""}" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}" data-url="${escapeHtml(m.download_url || "")}">
           <td>
             <strong>${escapeHtml(m.name)}</strong>
+            ${state.source === "display_audio" || m.source === "display_audio" ? '<span class="badge badge-cancelled" style="margin-left: 0.35rem;">No Nav • FAT32</span>' : ""}
             ${m.dvs ? `<span class="badge badge-queued" style="margin-left: 0.35rem;">${escapeHtml(m.dvs)}</span>` : ""}
             ${isSwMatch ? '<span class="badge badge-completed" style="margin-left: 0.35rem;">SW Match</span>' : ""}
           </td>
@@ -304,6 +306,7 @@ function renderJobs(jobs) {
           <div class="job-head">
             <div>
               <strong>${escapeHtml(job.brand.toUpperCase())}</strong> • <code>${escapeHtml(job.model)}</code>
+              ${job.source === "display_audio" ? '<span class="badge badge-cancelled">No Nav • FAT32</span>' : ""}
               <span class="badge badge-${escapeHtml(job.status)}">${escapeHtml(job.status)}</span>
             </div>
             <button type="button" class="btn btn-small ${active ? "btn-danger" : ""} job-action-btn" data-id="${escapeHtml(job.id)}">
@@ -355,7 +358,7 @@ async function fetchFiles() {
           <div class="file-meta">
             <span>${entry.is_dir ? "📁" : "📄"}</span>
             <strong class="file-name" title="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</strong>
-            ${entry.has_ver ? '<span class="badge badge-completed">USB Ready</span>' : ""}
+            ${entry.has_ver ? '<span class="badge badge-completed">Nav • exFAT</span>' : (entry.is_dir ? '<span class="badge badge-cancelled">No Nav • FAT32</span>' : "")}
           </div>
           <div class="file-actions">
             <span class="muted">${formatBytes(entry.size_bytes)}</span>
@@ -399,6 +402,9 @@ els.sourceBtns.forEach((btn) => {
     state.selectedModel = "";
     state.selectedDownloadUrl = "";
     els.sourceBtns.forEach((b) => b.classList.toggle("active", b === btn));
+    if (els.displayAudioBanner) {
+      els.displayAudioBanner.classList.toggle("hidden", source !== "display_audio");
+    }
     loadModels();
   });
 });

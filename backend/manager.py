@@ -61,6 +61,7 @@ class DownloadJob:
             "id": self.id,
             "brand": self.brand,
             "model": self.model,
+            "source": self.source,
             "version": self.version,
             "region": self.region,
             "output_dir": str(self.output_dir),

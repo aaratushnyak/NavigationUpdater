@@ -385,6 +385,12 @@ select:focus {
   color: #fca5a5;
 }
 
+.alert-info {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+}
+
 .hidden {
   display: none;
 }
