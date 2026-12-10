@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import shutil
+import sys
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
@@ -20,7 +21,13 @@ from backend.hmg_client import (
 )
 from backend.manager import DownloadManager
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+def _resolve_frontend_dir() -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS) / "frontend"
+    return Path(__file__).resolve().parent.parent / "frontend"
+
+
+FRONTEND_DIR = _resolve_frontend_dir()
 
 app = FastAPI(
     title="NavigationUpdater",

@@ -41,7 +41,21 @@ Open **http://localhost:8080** in your browser.
 
 ---
 
-## Local Development (without Docker)
+## Desktop App (Linux / macOS / Windows, no Docker)
+
+Run natively in a desktop window using `pywebview` (includes a native **Choose Folder / USB** picker):
+
+```bash
+uv venv
+uv pip install -e ".[desktop]"
+.venv/bin/python -m backend.desktop
+```
+
+Standalone binaries for **Linux**, **macOS**, and **Windows** are also built automatically via [`.github/workflows/build-desktop.yml`](.github/workflows/build-desktop.yml) (PyInstaller + GitHub Actions).
+
+---
+
+## Local Development (Web Server)
 
 Requires Python 3.11+:
 

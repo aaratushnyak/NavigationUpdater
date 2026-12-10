@@ -5,9 +5,9 @@ import os
 from pathlib import Path
 
 
-@dataclass(frozen=True)
+@dataclass
 class Settings:
-    """Runtime settings for the Hyundai Updater Web UI."""
+    """Runtime settings for the NavigationUpdater Web UI and Desktop app."""
 
     download_dir: Path = Path(os.environ.get("DOWNLOAD_DIR", "/downloads")).resolve()
     host: str = os.environ.get("HOST", "0.0.0.0")

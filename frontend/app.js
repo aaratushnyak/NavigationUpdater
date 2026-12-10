@@ -7,6 +7,7 @@ const state = {
 };
 
 const els = {
+  chooseDirBtn: document.getElementById("choose-dir-btn"),
   healthPill: document.getElementById("health-pill"),
   regionPill: document.getElementById("region-pill"),
   tabBtns: document.querySelectorAll(".tab-btn"),
@@ -344,6 +345,26 @@ els.filterForm.addEventListener("submit", loadModels);
 els.modelSearch.addEventListener("input", renderModels);
 els.downloadForm.addEventListener("submit", startDownload);
 els.refreshFilesBtn.addEventListener("click", fetchFiles);
+
+function initDesktopBridge() {
+  if (window.pywebview && window.pywebview.api && els.chooseDirBtn) {
+    els.chooseDirBtn.classList.remove("hidden");
+  }
+}
+
+if (els.chooseDirBtn) {
+  els.chooseDirBtn.addEventListener("click", async () => {
+    if (!window.pywebview || !window.pywebview.api) return;
+    const chosen = await window.pywebview.api.choose_download_dir();
+    if (chosen) {
+      await fetchHealth();
+      await fetchFiles();
+    }
+  });
+}
+
+window.addEventListener("pywebviewready", initDesktopBridge);
+initDesktopBridge();
 
 fetchHealth();
 loadModels();
