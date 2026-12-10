@@ -336,23 +336,33 @@ select:focus {
 .table-wrap {
   max-height: calc(100vh - 285px);
   min-height: 420px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
 
 .models-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 
 .models-table th,
 .models-table td {
-  padding: 0.56rem 0.7rem;
+  padding: 0.54rem 0.65rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: middle;
 }
+
+.models-table th:nth-child(1) { width: 28%; }
+.models-table th:nth-child(2) { width: 26%; }
+.models-table th:nth-child(3) { width: 32%; }
+.models-table th:nth-child(4) { width: 104px; }
 
 .models-table th {
   position: sticky;
@@ -376,7 +386,7 @@ select:focus {
 }
 
 .col-action {
-  width: 150px;
+  width: 104px;
   text-align: right;
 }
 
