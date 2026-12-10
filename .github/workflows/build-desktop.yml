@@ -34,21 +34,25 @@ jobs:
             platform: linux-x86_64
             add_data: "frontend:frontend"
             icon: "assets/icon.png"
+            bundle_mode: "--onefile"
             windowed: ""
           - os: macos-latest
             platform: macos-arm64
             add_data: "frontend:frontend"
             icon: "assets/icon.icns"
+            bundle_mode: "--onedir"
             windowed: "--windowed"
           - os: macos-15-intel
             platform: macos-x86_64
             add_data: "frontend:frontend"
             icon: "assets/icon.icns"
+            bundle_mode: "--onedir"
             windowed: "--windowed"
           - os: windows-latest
             platform: windows-x86_64
             add_data: "frontend;frontend"
             icon: "assets/icon.ico"
+            bundle_mode: "--onefile"
             windowed: "--windowed"
     runs-on: ${{ matrix.os }}
     steps:
@@ -83,7 +87,7 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean \
             --name NavigationUpdater \
-            --onefile \
+            ${{ matrix.bundle_mode }} \
             --icon "${{ matrix.icon }}" \
             ${{ matrix.windowed }} \
             --add-data "${{ matrix.add_data }}" \
