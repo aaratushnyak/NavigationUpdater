@@ -7,6 +7,7 @@ const state = {
 };
 
 const els = {
+  appVersion: document.getElementById("app-version"),
   disclaimerModal: document.getElementById("disclaimer-modal"),
   disclaimerCheckbox: document.getElementById("disclaimer-checkbox"),
   disclaimerAcceptBtn: document.getElementById("disclaimer-accept-btn"),
@@ -59,6 +60,9 @@ async function fetchHealth() {
   try {
     const res = await fetch("/api/health");
     const data = await res.json();
+    if (data.version && els.appVersion) {
+      els.appVersion.textContent = `v${data.version}`;
+    }
     if (data.status === "ok") {
       els.healthPill.textContent = `Ready • ${data.download_dir}`;
       els.healthPill.className = "pill pill-ok";

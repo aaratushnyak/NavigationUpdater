@@ -59,6 +59,7 @@ async def fetch_models(brand: str, region: str) -> list[dict[str, object]]:
 async def health() -> dict[str, object]:
     return {
         "status": "ok",
+        "version": app.version,
         "mode": "native-python",
         "download_dir": str(settings.download_dir),
     }
@@ -67,6 +68,7 @@ async def health() -> dict[str, object]:
 @app.get("/api/meta")
 async def metadata() -> dict[str, object]:
     return {
+        "version": app.version,
         "brands": list(SUPPORTED_BRANDS),
         "regions": list(SUPPORTED_REGIONS),
         "default_concurrency": settings.default_concurrency,
