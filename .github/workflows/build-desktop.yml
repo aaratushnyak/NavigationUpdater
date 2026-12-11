@@ -74,7 +74,12 @@ jobs:
       - name: Build Linux executable inside Debian Bookworm (GLIBC 2.36 compatible)
         if: runner.os == 'Linux'
         run: |
-          docker run --rm -v "${{ github.workspace }}:/src" -w /src python:3.12-bookworm bash -c '
+          docker run --rm \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            -v "${{ github.workspace }}:/src" \
+            -w /src \
+            python:3.12-bookworm bash -c '
             set -euo pipefail
             apt-get update && apt-get install -y --no-install-recommends binutils
             python -m pip install --upgrade pip
@@ -96,6 +101,7 @@ jobs:
               --hidden-import uvicorn.protocols.http.auto \
               --hidden-import uvicorn.lifespan.on \
               backend/desktop.py
+            chown -R "${HOST_UID}:${HOST_GID}" dist build NavigationUpdater.spec *.egg-info 2>/dev/null || true
           '
 
       - name: Install Python desktop dependencies (macOS/Windows)
