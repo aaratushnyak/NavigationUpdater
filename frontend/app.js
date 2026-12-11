@@ -78,6 +78,9 @@ async function fetchHealth() {
     if (data.version && els.appVersion) {
       els.appVersion.textContent = `v${data.version}`;
     }
+    if (data.browser_lifecycle && !window._desktopEventSource) {
+      window._desktopEventSource = new EventSource("/api/desktop/events");
+    }
     if (data.status === "ok") {
       els.healthPill.textContent = `Ready • ${data.download_dir}`;
       els.healthPill.className = "pill pill-ok";

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 import shutil
 import sys
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import httpx
 from pydantic import BaseModel, Field
@@ -38,6 +40,23 @@ app = FastAPI(
 )
 
 manager = DownloadManager()
+
+_browser_exit_handler: Callable[[], None] | None = None
+_active_browser_clients = 0
+_seen_browser_client = False
+_browser_shutdown_task: asyncio.Task[None] | None = None
+
+
+def set_browser_exit_handler(handler: Callable[[], None] | None) -> None:
+    """Register a callback invoked when all desktop browser tabs disconnect."""
+    global _browser_exit_handler
+    _browser_exit_handler = handler
+
+
+async def _delayed_browser_exit() -> None:
+    await asyncio.sleep(3.0)
+    if _active_browser_clients <= 0 and _browser_exit_handler is not None:
+        _browser_exit_handler()
 
 
 class DownloadRequest(BaseModel):
@@ -73,7 +92,38 @@ async def health() -> dict[str, object]:
         "version": app.version,
         "mode": "native-python",
         "download_dir": str(settings.download_dir),
+        "browser_lifecycle": _browser_exit_handler is not None,
     }
+
+
+@app.get("/api/desktop/events")
+async def desktop_events(request: Request) -> Response:
+    """Keep-alive SSE stream used to detect when all desktop browser tabs close."""
+    if _browser_exit_handler is None:
+        return Response(status_code=204)
+
+    async def event_stream() -> AsyncIterator[str]:
+        global _active_browser_clients, _seen_browser_client, _browser_shutdown_task
+        _active_browser_clients += 1
+        _seen_browser_client = True
+        if _browser_shutdown_task is not None:
+            _browser_shutdown_task.cancel()
+            _browser_shutdown_task = None
+        try:
+            yield ": connected\n\n"
+            while not await request.is_disconnected():
+                await asyncio.sleep(1.0)
+                yield ": ping\n\n"
+        finally:
+            _active_browser_clients = max(0, _active_browser_clients - 1)
+            if _active_browser_clients == 0 and _seen_browser_client and _browser_exit_handler is not None:
+                _browser_shutdown_task = asyncio.create_task(_delayed_browser_exit())
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/meta")

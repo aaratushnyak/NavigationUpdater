@@ -19,7 +19,7 @@ os.environ.setdefault("DOWNLOAD_DIR", str(Path.home() / "Downloads" / "Navigatio
 import uvicorn
 
 from backend.config import settings
-from backend.main import app
+from backend.main import app, set_browser_exit_handler
 
 
 def _find_free_port() -> int:
@@ -104,6 +104,7 @@ def main() -> None:
         port=port,
         log_level="warning",
         access_log=False,
+        timeout_graceful_shutdown=1,
     )
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -116,7 +117,8 @@ def main() -> None:
     url = f"http://127.0.0.1:{port}"
     try:
         if sys.platform.startswith("linux"):
-            print(f"NavigationUpdater running at {url} (Press Ctrl+C to quit)")
+            set_browser_exit_handler(lambda: setattr(server, "should_exit", True))
+            print(f"NavigationUpdater running at {url} (Press Ctrl+C or close browser to quit)")
             _open_linux_browser(url)
             _wait_for_server_exit(thread)
         else:
@@ -135,6 +137,7 @@ def main() -> None:
             try:
                 webview.start()
             except Exception as exc:
+                set_browser_exit_handler(lambda: setattr(server, "should_exit", True))
                 print(f"Native WebView unavailable ({exc}); opening browser at {url}")
                 _restore_ld_library_path()
                 webbrowser.open(url)
