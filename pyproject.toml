@@ -1,6 +1,6 @@
 [project]
 name = "navigation-updater"
-version = "1.0.5b8"
+version = "1.0.5"
 description = "Pure Python Web UI & Docker downloader for Hyundai, Kia, and Genesis navigation updates on Linux."
 readme = "README.md"
 requires-python = ">=3.11"
