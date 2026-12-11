@@ -41,6 +41,8 @@ class DisplayAudioModel:
     download_url: str
     image_url: str = ""
     platform_image_url: str = ""
+    years: str = ""
+    generation: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -57,6 +59,8 @@ class DisplayAudioModel:
             "download_url": self.download_url,
             "image_url": self.image_url,
             "platform_image_url": self.platform_image_url,
+            "years": self.years,
+            "generation": self.generation,
             "source": "display_audio",
         }
 
@@ -64,6 +68,81 @@ class DisplayAudioModel:
 def _slugify(name: str, mcd: object) -> str:
     slug = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
     return f"{slug}_{mcd}" if mcd else slug
+
+
+@dataclass(frozen=True)
+class LatInfoMeta:
+    """Cached metadata extracted per `mcode` from brand `latInfo` JSON."""
+
+    image_url: str = ""
+    platform_image_url: str = ""
+    gen_name: str = ""
+    pfm_code: str = ""
+
+
+_YEAR_RANGE_RE = re.compile(r"\b(19\d{2}|20\d{2})\s*[~\-–]\s*(19\d{2}|20\d{2}|\d{2})\b")
+_SINGLE_YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
+
+
+def extract_years(*names: str) -> str:
+    """Extract normalized model years (e.g. '2021–2025' or '2026') from candidate names."""
+    for name in names:
+        text = str(name or "").strip()
+        if not text:
+            continue
+        m = _YEAR_RANGE_RE.search(text)
+        if m:
+            start, end = m.group(1), m.group(2)
+            if len(end) == 2:
+                end = f"{start[:2]}{end}"
+            return f"{start}–{end}"
+        m_single = _SINGLE_YEAR_RE.search(text)
+        if m_single:
+            return m_single.group(1)
+    return ""
+
+
+def strip_years_from_name(name: str) -> str:
+    """Remove year ranges or standalone 4-digit years from a vehicle display name."""
+    cleaned = _YEAR_RANGE_RE.sub("", name)
+    cleaned = _SINGLE_YEAR_RE.sub("", cleaned)
+    cleaned = " ".join(cleaned.split()).strip(" -–~")
+    return cleaned or name
+
+
+def infer_generation(
+    *,
+    pfm_code: str = "",
+    platform_code: str = "",
+    version: str = "",
+    default_platform: str = "",
+) -> str:
+    """Infer human-readable head unit generation from platform codes and SW version."""
+    ver_upper = version.upper()
+    pfm = pfm_code.upper().strip()
+    pcode = platform_code.strip()
+
+    if "CCNC_LITE" in ver_upper:
+        return "ccNC Lite"
+    if "CCNC" in ver_upper or pfm == "PFM23" or pcode == "23":
+        return "ccNC"
+    if pfm in ("PFM00", "PFM01") or "D2V" in ver_upper or "DAUDIO" in ver_upper:
+        return "Display Audio"
+    if pfm == "PFM19" or pcode == "19":
+        return "Gen6"
+    if pfm in ("PFM13", "PFM14") or "S5W" in ver_upper or pcode in ("13", "14"):
+        return "Gen5W"
+    if pfm in ("PFM09", "PFM11") or pcode in ("9", "11"):
+        return "Compact Gen5"
+    if pfm in ("PFM07", "PFM08") or pcode in ("7", "8"):
+        return "Gen4 / Gen5"
+    if pfm in ("PFM03", "PFM04") or pcode in ("3", "4"):
+        return "Gen1 / Gen2"
+    if default_platform:
+        return default_platform
+    if pfm:
+        return pfm
+    return f"Gen ({pcode})" if pcode else ""
 
 
 def _full_portal_url(portal: str, path: object) -> str:
@@ -75,37 +154,44 @@ def _full_portal_url(portal: str, path: object) -> str:
     return f"{portal}{raw}"
 
 
-def _extract_images_map(
+def _extract_meta_map(
     portal: str, index_data: list[dict[str, object]]
-) -> dict[str, tuple[str, str]]:
-    """Map mcode (`mcd`) -> `(car_image_url, platform_image_url)` from latInfo JSON."""
-    images: dict[str, tuple[str, str]] = {}
+) -> dict[str, LatInfoMeta]:
+    """Map mcode (`mcd`) -> `LatInfoMeta` from latInfo JSON."""
+    meta_map: dict[str, LatInfoMeta] = {}
     for category in index_data:
         for mdl in category.get("mdlList", []) or []:
             rep_img = _full_portal_url(portal, mdl.get("repImg"))
             for gen_rep in mdl.get("genRepList", []) or []:
                 for gen in gen_rep.get("genList", []) or []:
                     car_img = _full_portal_url(portal, gen.get("carImg")) or rep_img
+                    gen_nm = " ".join(str(gen.get("genNm") or "").split())
                     for grp in gen.get("genGrp", []) or []:
                         mcd = str(grp.get("mcd") or "").strip()
                         if not mcd:
                             continue
                         pfm_img = _full_portal_url(portal, grp.get("img"))
-                        images[mcd] = (car_img, pfm_img)
-    return images
+                        pfm_cd = str(grp.get("pfmCd") or "").strip()
+                        meta_map[mcd] = LatInfoMeta(
+                            image_url=car_img,
+                            platform_image_url=pfm_img,
+                            gen_name=gen_nm,
+                            pfm_code=pfm_cd,
+                        )
+    return meta_map
 
 
-_images_cache: dict[tuple[str, str], tuple[float, dict[str, tuple[str, str]]]] = {}
+_meta_cache: dict[tuple[str, str], tuple[float, dict[str, LatInfoMeta]]] = {}
 
 
-async def fetch_vehicle_images(
+async def fetch_vehicle_meta(
     brand: str,
     region: str = "AUTO",
     *,
     http_client: httpx.AsyncClient | None = None,
     timeout: float = 15.0,
-) -> dict[str, tuple[str, str]]:
-    """Fetch cached `(car_image_url, platform_image_url)` keyed by `mcode`."""
+) -> dict[str, LatInfoMeta]:
+    """Fetch cached `LatInfoMeta` keyed by `mcode`."""
     normalized_brand = brand.lower().strip()
     if normalized_brand not in PORTAL_HOSTS:
         return {}
@@ -114,7 +200,7 @@ async def fetch_vehicle_images(
         resolved_region = await hmg.resolve_region(region)
 
     cache_key = (normalized_brand, resolved_region)
-    cached = _images_cache.get(cache_key)
+    cached = _meta_cache.get(cache_key)
     if cached and (time.monotonic() - cached[0]) < _CACHE_TTL_SECONDS:
         return cached[1]
 
@@ -132,18 +218,32 @@ async def fetch_vehicle_images(
     try:
         idx_resp = await client.get(index_url)
         if idx_resp.status_code != 200:
-            _images_cache[cache_key] = (time.monotonic(), {})
+            _meta_cache[cache_key] = (time.monotonic(), {})
             return {}
         index_data = idx_resp.json()
         if not isinstance(index_data, list):
-            _images_cache[cache_key] = (time.monotonic(), {})
+            _meta_cache[cache_key] = (time.monotonic(), {})
             return {}
-        images = _extract_images_map(portal, index_data)
-        _images_cache[cache_key] = (time.monotonic(), images)
-        return images
+        meta_map = _extract_meta_map(portal, index_data)
+        _meta_cache[cache_key] = (time.monotonic(), meta_map)
+        return meta_map
     finally:
         if own_client:
             await client.aclose()
+
+
+async def fetch_vehicle_images(
+    brand: str,
+    region: str = "AUTO",
+    *,
+    http_client: httpx.AsyncClient | None = None,
+    timeout: float = 15.0,
+) -> dict[str, tuple[str, str]]:
+    """Fetch cached `(car_image_url, platform_image_url)` keyed by `mcode`."""
+    meta_map = await fetch_vehicle_meta(
+        brand, region, http_client=http_client, timeout=timeout
+    )
+    return {mcd: (m.image_url, m.platform_image_url) for mcd, m in meta_map.items()}
 
 
 def _extract_candidate_paths(index_data: list[dict[str, object]]) -> list[str]:
@@ -208,8 +308,8 @@ async def fetch_display_audio_models(
         if not isinstance(index_data, list):
             return resolved_region, []
 
-        images_by_mcd = _extract_images_map(portal, index_data)
-        _images_cache[cache_key] = (time.monotonic(), images_by_mcd)
+        meta_by_mcd = _extract_meta_map(portal, index_data)
+        _meta_cache[cache_key] = (time.monotonic(), meta_by_mcd)
 
         detail_paths = _extract_candidate_paths(index_data)
         if not detail_paths:
@@ -235,20 +335,27 @@ async def fetch_display_audio_models(
                     sw_vers = [str(v) for v in (sw.get("swVer") or []) if v]
                     version = sw_vers[0] if sw_vers else ""
                     mcd = str(sw.get("mcd", "")).strip()
-                    car_img, pfm_img = images_by_mcd.get(mcd, ("", ""))
+                    meta = meta_by_mcd.get(mcd)
+                    platform_str = str(sw.get("pfmNm") or "Display Audio")
                     found.append(
                         DisplayAudioModel(
                             model=_slugify(gen_nm, sw.get("mcd", "")),
-                            name=gen_nm or "Display Audio",
+                            name=strip_years_from_name(gen_nm) if gen_nm else "Display Audio",
                             version=version,
                             versions=sw_vers,
-                            platform=str(sw.get("pfmNm") or "Display Audio"),
+                            platform=platform_str,
                             dvs=str(sw.get("dvs") or ""),
                             brand=normalized_brand,
                             region=resolved_region,
                             download_url=http_urls[0],
-                            image_url=car_img,
-                            platform_image_url=pfm_img,
+                            image_url=meta.image_url if meta else "",
+                            platform_image_url=meta.platform_image_url if meta else "",
+                            years=extract_years(meta.gen_name if meta else "", gen_nm),
+                            generation=infer_generation(
+                                pfm_code=meta.pfm_code if meta else "",
+                                version=version,
+                                default_platform=platform_str,
+                            ),
                         )
                     )
                 return found

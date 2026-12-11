@@ -176,6 +176,7 @@ function renderModelPreview(model) {
     ? `<img class="model-preview-pfm" src="${escapeHtml(model.platform_image_url)}" alt="Head unit" title="Click to view full size" data-full-src="${escapeHtml(model.platform_image_url)}" data-full-title="${escapeHtml(model.name)} — Head Unit" onerror="this.remove()" />`
     : "";
 
+  const metaLine = [model.years, model.generation, model.model].filter(Boolean).join(" • ");
   els.modelPreview.innerHTML = `
     <div class="model-preview-media">
       ${carImg}
@@ -183,6 +184,7 @@ function renderModelPreview(model) {
     </div>
     <div class="model-preview-info">
       <strong>${escapeHtml(model.name)}</strong>
+      ${metaLine ? `<div class="muted">${escapeHtml(metaLine)}</div>` : ""}
       <div class="muted">${escapeHtml(model.version || model.model)}</div>
     </div>
   `;
@@ -230,6 +232,8 @@ function renderModels() {
       m.model.toLowerCase().includes(query) ||
       m.name.toLowerCase().includes(query) ||
       m.version.toLowerCase().includes(query) ||
+      (m.years && m.years.toLowerCase().includes(query)) ||
+      (m.generation && m.generation.toLowerCase().includes(query)) ||
       matchesSwIdx(m, rawQuery)
     );
   });
@@ -257,7 +261,7 @@ function renderModels() {
             ${m.dvs ? `<span class="badge badge-queued" style="margin-left: 0.35rem;">${escapeHtml(m.dvs)}</span>` : ""}
             ${isSwMatch ? '<span class="badge badge-completed" style="margin-left: 0.35rem;">SW Match</span>' : ""}
           </td>
-          <td><code>${escapeHtml(m.model)}</code></td>
+          <td>${escapeHtml(m.years || "—")}</td>
           <td><code>${escapeHtml(m.version || "—")}</code></td>
           <td class="col-action">
             <div class="action-group">

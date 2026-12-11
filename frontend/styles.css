@@ -40,7 +40,7 @@ code {
 }
 
 .container {
-  max-width: 1400px;
+  max-width: min(1560px, 96vw);
   width: 100%;
   margin: 0 auto;
   padding: 0 1.25rem;
@@ -106,7 +106,7 @@ code {
 
 .grid-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(380px, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(420px, 1fr);
   gap: 1.25rem;
   align-items: start;
   padding-bottom: 1.5rem;
@@ -431,7 +431,7 @@ select:focus {
 }
 
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 .table-wrap {
@@ -460,10 +460,14 @@ select:focus {
   vertical-align: middle;
 }
 
-.models-table th:nth-child(1) { width: 28%; }
-.models-table th:nth-child(2) { width: 26%; }
+.models-table th:nth-child(1) { width: 30%; }
+.models-table th:nth-child(2) { width: 15%; white-space: nowrap; }
 .models-table th:nth-child(3) { width: auto; }
 .models-table th:nth-child(4) { width: 105px; }
+
+.models-table td:nth-child(2) {
+  white-space: nowrap;
+}
 
 .models-table th {
   position: sticky;
@@ -711,7 +715,7 @@ select:focus {
 }
 
 .modal-backdrop.hidden {
-  display: none;
+  display: none !important;
 }
 
 .modal-card {

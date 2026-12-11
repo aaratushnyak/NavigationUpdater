@@ -2,7 +2,17 @@
 
 Pure Python cross-platform client (**Desktop App**, **Docker**, and **Web UI**) for downloading official **Hyundai**, **Kia**, and **Genesis** navigation and infotainment updates on **Linux**, **macOS** (Apple Silicon & Intel), and **Windows**.
 
-No official Windows/macOS desktop app, no Wine, and no external CLI binaries required.
+No official Windows/macOS desktop app, no Wine, no Qt/GTK on Linux, and no external CLI binaries required.
+
+---
+
+## Features
+
+- **Navigation Updates:** Downloads official map & firmware packages from HMG's regional `map-care.com` API for **Hyundai**, **Kia**, and **Genesis** (including legacy Genesis models separated into the Genesis tab).
+- **Display Audio (No Nav • FAT32):** Supports public Display Audio packages from official portal `latInfo` JSONs (currently published for US/CA) with automatic ZIP extraction.
+- **Vehicle & Head Unit Previews:** Shows model years, head unit generation (`ccNC`, `Gen6`, `Gen5W`, `Compact Gen5`, `Gen4 / Gen5`, `Gen1 / Gen2`, `Display Audio`), and clickable full-size car & head unit preview images.
+- **Search by VIN & SW Version:** Match your car by 17-character VIN or by head unit software version (`swVerIdxs` patterns).
+- **Release Notes:** View official regional release announcements directly in the UI.
 
 ---
 
@@ -32,7 +42,9 @@ Download the binary for your OS from the **[GitHub Releases](https://github.com/
 
 > **macOS Gatekeeper Note:** Because the macOS `.app` bundle is not signed with a paid Apple Developer ID, macOS may show a warning on first launch. To open it, either run `xattr -cr ~/Downloads/NavigationUpdater.app` in Terminal, or go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-The desktop app opens a native window (`pywebview`), saves updates to `~/Downloads/NavigationUpdater` by default, and includes a **Choose Folder / USB** button to pick a USB drive directly.
+The desktop app saves updates to `~/Downloads/NavigationUpdater` by default:
+- **macOS & Windows:** Opens a native OS WebView window (`pywebview` using WKWebView / Edge WebView2) and includes a **Choose Folder / USB** button to pick a USB drive directly.
+- **Linux:** Zero Qt or GTK dependencies — launches the local server and opens the UI in a Chromium/Chrome/Brave/Edge `--app` window (or your default browser), and automatically exits 3 seconds after all browser tabs are closed (or on `Ctrl+C`).
 
 ---
 
@@ -54,9 +66,9 @@ docker compose down
 
 ---
 
-### Option 3: From Source — Desktop App (`pywebview`)
+### Option 3: From Source — Desktop App
 
-Requires Python 3.11+ (and WebKit/GTK on Linux: `python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1`):
+Requires Python 3.11+ (no Qt or GTK required on Linux):
 
 ```bash
 git clone git@github.com:aaratushnyak/NavigationUpdater.git
@@ -84,7 +96,7 @@ Open **http://localhost:8080** in your browser.
 
 ## Preparing the USB Drive for Your Car
 
-1. Format your USB flash drive as **exFAT** (required for multi-GB firmware files).
+1. Format your USB flash drive as **exFAT** for Navigation updates (required for multi-GB firmware files), or **FAT32** for Display Audio (`No Nav • FAT32`) updates.
 2. Either:
    - Copy the **contents** of `./downloads/<brand>_<model>/` (including the `.ver` file) into the root of the USB drive, **or**
    - In Desktop mode, click **Choose Folder / USB** and select the USB drive directly (set **Subfolder** to `.`), **or**
@@ -107,7 +119,12 @@ uv pip install -e ".[dev]"
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Service health and `DOWNLOAD_DIR` status |
 | `GET` | `/api/meta` | Supported brands, regions, and defaults |
-| `GET` | `/api/models?brand=hyundai&region=AUTO` | List available vehicle models and latest versions |
+| `GET` | `/api/models?brand=hyundai&region=AUTO` | List available Navigation models, years, generation, and preview URLs |
+| `GET` | `/api/models/match?sw_ver=...` | Match Navigation models by head unit software version |
+| `GET` | `/api/display-audio/models?brand=hyundai&region=AUTO` | List public Display Audio (No Nav) models |
+| `GET` | `/api/vin/search?vin=...&brand=hyundai&region=AUTO` | Search Display Audio updates by 17-character VIN |
+| `GET` | `/api/notices?brand=hyundai&region=AUTO` | Fetch official release notes |
+| `GET` | `/api/desktop/events` | Keep-alive SSE stream for browser-mode auto-exit |
 | `GET` | `/api/downloads` | List active and completed download jobs |
 | `POST` | `/api/downloads` | Start a new firmware download job |
 | `DELETE` | `/api/downloads/{job_id}` | Cancel an active job or remove a finished job |
@@ -124,7 +141,8 @@ NavigationUpdater/
 │   └── build-desktop.yml  # Cross-platform PyInstaller builds & GitHub Releases
 ├── backend/
 │   ├── config.py          # Environment & runtime configuration
-│   ├── desktop.py         # pywebview desktop launcher + native folder/USB dialog
+│   ├── desktop.py         # Cross-platform launcher (native WebView on macOS/Win, browser on Linux)
+│   ├── display_audio.py   # Display Audio (latInfo), VIN search & vehicle/head-unit metadata
 │   ├── downloader.py      # Async Range downloader, JoinedSplitFile, CRC32 & .ver writer
 │   ├── hmg_client.py      # Pure Python HMG map-care API client (AES-256-CBC auth)
 │   ├── main.py            # FastAPI app, no-cache static middleware & Web UI serving
@@ -135,6 +153,7 @@ NavigationUpdater/
 │   └── app.js
 ├── tests/
 │   ├── test_api.py
+│   ├── test_display_audio.py
 │   ├── test_downloader.py
 │   └── test_hmg_client.py
 ├── Dockerfile

@@ -61,7 +61,11 @@ class HmgApiError(RuntimeError):
 
 
 def _is_legacy_genesis(car: VehicleModel) -> bool:
-    return "genesis" in car.name.lower() or "genesis" in car.model.lower()
+    return (
+        "genesis" in car.name.lower()
+        or "genesis" in car.model.lower()
+        or "genesis" in car.vcl_name.lower()
+    )
 
 
 def base_url_for_region(region: str) -> str:
@@ -247,6 +251,7 @@ class VehicleModel:
     region: str
     download_code: str
     mcode: str
+    platform_code: str = ""
 
     def matches_sw_version(self, sw_ver: str) -> bool:
         """Return True if `sw_ver` matches any `swVerIdxs` glob pattern or known version."""
@@ -270,6 +275,7 @@ class VehicleModel:
             "region": self.region,
             "download_code": self.download_code,
             "mcode": self.mcode,
+            "platform_code": self.platform_code,
         }
 
 
@@ -386,6 +392,7 @@ class HmgClient:
                     region=resolved_region,
                     download_code=car["downloadCode"],
                     mcode=str(car.get("mcode", "")),
+                    platform_code=str(car.get("platformCode", "")),
                 )
             )
         return models

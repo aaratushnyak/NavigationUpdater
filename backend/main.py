@@ -16,7 +16,14 @@ import httpx
 from pydantic import BaseModel, Field
 
 from backend.config import settings
-from backend.display_audio import fetch_display_audio_models, fetch_vehicle_images, search_by_vin
+from backend.display_audio import (
+    extract_years,
+    fetch_display_audio_models,
+    fetch_vehicle_meta,
+    infer_generation,
+    search_by_vin,
+    strip_years_from_name,
+)
 from backend.hmg_client import (
     SUPPORTED_BRANDS,
     SUPPORTED_REGIONS,
@@ -80,16 +87,23 @@ async def fetch_models(brand: str, region: str) -> list[dict[str, object]]:
 
     resolved_region = cars[0].region
     try:
-        images_by_mcd = await fetch_vehicle_images(brand=brand, region=resolved_region)
+        meta_by_mcd = await fetch_vehicle_meta(brand=brand, region=resolved_region)
     except Exception:
-        images_by_mcd = {}
+        meta_by_mcd = {}
 
     result: list[dict[str, object]] = []
     for car in cars:
         item = car.to_dict()
-        car_img, pfm_img = images_by_mcd.get(car.mcode, ("", ""))
-        item["image_url"] = car_img
-        item["platform_image_url"] = pfm_img
+        meta = meta_by_mcd.get(car.mcode)
+        item["name"] = strip_years_from_name(car.name)
+        item["image_url"] = meta.image_url if meta else ""
+        item["platform_image_url"] = meta.platform_image_url if meta else ""
+        item["years"] = extract_years(meta.gen_name if meta else "", car.name)
+        item["generation"] = infer_generation(
+            pfm_code=meta.pfm_code if meta else "",
+            platform_code=car.platform_code,
+            version=car.version,
+        )
         result.append(item)
     return result
 

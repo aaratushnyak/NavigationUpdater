@@ -66,7 +66,8 @@ async def test_fetch_display_audio_models_with_mock_transport() -> None:
         region, models = await fetch_display_audio_models("hyundai", "US", http_client=http)
         assert region == "US"
         assert len(models) == 1
-        assert models[0].name == "Accent 2018~2020"
+        assert models[0].name == "Accent"
+        assert models[0].years == "2018–2020"
         assert models[0].dvs == "Gen1"
         assert models[0].download_url.endswith("/HC.zip")
 
