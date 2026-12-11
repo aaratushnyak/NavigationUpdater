@@ -144,6 +144,11 @@ jobs:
           EXTRA_FLAGS=""
           if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
             EXTRA_FLAGS="--prerelease"
+            for old_tag in $(gh release list --limit 20 --json tagName,isPrerelease -q '.[] | select(.isPrerelease) | .tagName'); do
+              if [[ "${old_tag}" != "${GITHUB_REF_NAME}" ]]; then
+                gh release delete "${old_tag}" --yes --cleanup-tag || true
+              fi
+            done
           fi
           gh release create "${GITHUB_REF_NAME}" release-assets/* \
             --title "NavigationUpdater ${GITHUB_REF_NAME}" \
