@@ -40,7 +40,7 @@ Download the binary for your OS from the **[GitHub Releases](https://github.com/
 - **Linux (`x86_64`):** `NavigationUpdater-linux-x86_64` (`chmod +x NavigationUpdater-linux-x86_64 && ./NavigationUpdater-linux-x86_64`)
 - **macOS (Apple Silicon):** `NavigationUpdater-macos-arm64.zip`
 - **macOS (Intel):** `NavigationUpdater-macos-x86_64.zip`
-- **Windows (`x86_64`):** `NavigationUpdater-windows-x86_64.exe`
+- **Windows (`x86_64`):** `NavigationUpdater-windows-x86_64.zip` (extract and run `NavigationUpdater.exe`)
 
 > **macOS Gatekeeper Note:** Because the macOS `.app` bundle is not signed with a paid Apple Developer ID, macOS may show a warning on first launch. To open it, either run `xattr -cr ~/Downloads/NavigationUpdater.app` in Terminal, or go to **System Settings → Privacy & Security** and click **Open Anyway**.
 

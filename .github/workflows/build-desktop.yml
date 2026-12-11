@@ -52,7 +52,7 @@ jobs:
             platform: windows-x86_64
             add_data: "frontend;frontend"
             icon: "assets/icon.ico"
-            bundle_mode: "--onefile"
+            bundle_mode: "--onedir"
             windowed: "--windowed"
     runs-on: ${{ matrix.os }}
     steps:
@@ -134,7 +134,7 @@ jobs:
           if [[ "${RUNNER_OS}" == "macOS" ]]; then
             ditto -c -k --sequesterRsrc --keepParent dist/NavigationUpdater.app "dist/NavigationUpdater-${VER}-${PLAT}.zip"
           elif [[ "${RUNNER_OS}" == "Windows" ]]; then
-            mv dist/NavigationUpdater.exe "dist/NavigationUpdater-${VER}-${PLAT}.exe"
+            (cd dist && python -m zipfile -c "NavigationUpdater-${VER}-${PLAT}.zip" NavigationUpdater)
           else
             mv dist/NavigationUpdater "dist/NavigationUpdater-${VER}-${PLAT}"
           fi

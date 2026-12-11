@@ -16,6 +16,13 @@ import webbrowser
 # Default to ~/Downloads/NavigationUpdater when running outside Docker.
 os.environ.setdefault("DOWNLOAD_DIR", str(Path.home() / "Downloads" / "NavigationUpdater"))
 
+# PyInstaller --windowed on Windows sets sys.stdout/sys.stderr to None,
+# which crashes uvicorn's logging formatter (sys.stdout.isatty()).
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 import uvicorn
 
 from backend.config import settings
@@ -104,6 +111,7 @@ def main() -> None:
         port=port,
         log_level="warning",
         access_log=False,
+        use_colors=False,
         timeout_graceful_shutdown=1,
     )
     server = uvicorn.Server(config)
