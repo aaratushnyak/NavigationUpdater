@@ -16,7 +16,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from backend.config import settings
-from backend.display_audio import fetch_display_audio_models, search_by_vin
+from backend.display_audio import fetch_display_audio_models, fetch_vehicle_images, search_by_vin
 from backend.hmg_client import (
     SUPPORTED_BRANDS,
     SUPPORTED_REGIONS,
@@ -36,7 +36,7 @@ FRONTEND_DIR = _resolve_frontend_dir()
 app = FastAPI(
     title="NavigationUpdater",
     description="Pure Python Web UI downloader for Hyundai, Kia, and Genesis infotainment updates.",
-    version="1.0.5-beta.7",
+    version="1.0.5-beta.8",
 )
 
 manager = DownloadManager()
@@ -75,7 +75,23 @@ async def fetch_models(brand: str, region: str) -> list[dict[str, object]]:
     """Fetch vehicle models directly from HMG's map-care API."""
     async with HmgClient(timeout=settings.request_timeout_seconds) as client:
         cars = await client.get_cars(brand=brand, region=region)
-        return [c.to_dict() for c in cars]
+    if not cars:
+        return []
+
+    resolved_region = cars[0].region
+    try:
+        images_by_mcd = await fetch_vehicle_images(brand=brand, region=resolved_region)
+    except Exception:
+        images_by_mcd = {}
+
+    result: list[dict[str, object]] = []
+    for car in cars:
+        item = car.to_dict()
+        car_img, pfm_img = images_by_mcd.get(car.mcode, ("", ""))
+        item["image_url"] = car_img
+        item["platform_image_url"] = pfm_img
+        result.append(item)
+    return result
 
 
 async def fetch_notices(brand: str, region: str) -> list[dict[str, str]]:

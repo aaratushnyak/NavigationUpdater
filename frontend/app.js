@@ -24,6 +24,10 @@ const els = {
   vinInput: document.getElementById("vin-input"),
   vinSubmitBtn: document.getElementById("vin-submit-btn"),
   vinResult: document.getElementById("vin-result"),
+  imageModal: document.getElementById("image-modal"),
+  imageModalTitle: document.getElementById("image-modal-title"),
+  imageModalImg: document.getElementById("image-modal-img"),
+  imageModalCloseBtn: document.getElementById("image-modal-close-btn"),
   chooseDirBtn: document.getElementById("choose-dir-btn"),
   healthPill: document.getElementById("health-pill"),
   regionPill: document.getElementById("region-pill"),
@@ -37,6 +41,7 @@ const els = {
   modelsCount: document.getElementById("models-count"),
   modelsError: document.getElementById("models-error"),
   modelsTbody: document.getElementById("models-tbody"),
+  modelPreview: document.getElementById("model-preview"),
   downloadForm: document.getElementById("download-form"),
   downloadError: document.getElementById("download-error"),
   dlModel: document.getElementById("dl-model"),
@@ -130,12 +135,76 @@ async function loadModels(event) {
   }
 }
 
+function openImageModal(src, title) {
+  if (!els.imageModal || !els.imageModalImg || !src) return;
+  els.imageModalTitle.textContent = title || "Preview";
+  els.imageModalImg.src = src;
+  els.imageModalImg.alt = title || "Preview";
+  els.imageModal.classList.remove("hidden");
+}
+
+function closeImageModal() {
+  if (!els.imageModal) return;
+  els.imageModal.classList.add("hidden");
+  if (els.imageModalImg) els.imageModalImg.src = "";
+}
+
+if (els.imageModalCloseBtn && els.imageModal) {
+  els.imageModalCloseBtn.addEventListener("click", closeImageModal);
+  els.imageModal.addEventListener("click", (e) => {
+    if (e.target === els.imageModal) closeImageModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !els.imageModal.classList.contains("hidden")) {
+      closeImageModal();
+    }
+  });
+}
+
+function renderModelPreview(model) {
+  if (!els.modelPreview) return;
+  if (!model || (!model.image_url && !model.platform_image_url)) {
+    els.modelPreview.classList.add("hidden");
+    els.modelPreview.innerHTML = "";
+    return;
+  }
+
+  const carImg = model.image_url
+    ? `<img class="model-preview-car" src="${escapeHtml(model.image_url)}" alt="${escapeHtml(model.name)}" title="Click to view full size" data-full-src="${escapeHtml(model.image_url)}" data-full-title="${escapeHtml(model.name)}" onerror="this.remove()" />`
+    : "";
+  const pfmImg = model.platform_image_url
+    ? `<img class="model-preview-pfm" src="${escapeHtml(model.platform_image_url)}" alt="Head unit" title="Click to view full size" data-full-src="${escapeHtml(model.platform_image_url)}" data-full-title="${escapeHtml(model.name)} — Head Unit" onerror="this.remove()" />`
+    : "";
+
+  els.modelPreview.innerHTML = `
+    <div class="model-preview-media">
+      ${carImg}
+      ${pfmImg}
+    </div>
+    <div class="model-preview-info">
+      <strong>${escapeHtml(model.name)}</strong>
+      <div class="muted">${escapeHtml(model.version || model.model)}</div>
+    </div>
+  `;
+  els.modelPreview.querySelectorAll("img[data-full-src]").forEach((img) => {
+    img.addEventListener("click", () => {
+      openImageModal(
+        img.getAttribute("data-full-src"),
+        img.getAttribute("data-full-title")
+      );
+    });
+  });
+  els.modelPreview.classList.remove("hidden");
+}
+
 function selectModel(modelId, code, downloadUrl) {
   state.selectedModel = modelId;
   state.selectedDownloadUrl = downloadUrl || "";
   els.dlModel.value = modelId;
   els.dlCode.value = code || "";
   els.dlSubdir.value = `${state.brand}_${modelId}`;
+  const matched = state.models.find((m) => m.model === modelId) || null;
+  renderModelPreview(matched);
   renderModels();
 }
 

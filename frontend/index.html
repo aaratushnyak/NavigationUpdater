@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NavigationUpdater</title>
   <link rel="icon" type="image/png" href="/static/icon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=16" />
+  <link rel="stylesheet" href="/static/styles.css?v=18" />
 </head>
 <body>
   <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
@@ -52,6 +52,18 @@
         <button type="submit" id="vin-submit-btn" class="btn btn-primary">Check VIN</button>
       </form>
       <div id="vin-result" class="notices-list" style="margin-top: 0.9rem;"></div>
+    </div>
+  </div>
+
+  <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+    <div class="modal-card image-modal-card">
+      <div class="row-between">
+        <h2 id="image-modal-title">Preview</h2>
+        <button type="button" id="image-modal-close-btn" class="btn btn-small">Close</button>
+      </div>
+      <div class="image-modal-body">
+        <img id="image-modal-img" class="image-modal-img" src="" alt="" />
+      </div>
     </div>
   </div>
 
@@ -161,6 +173,7 @@
           <h2>2. Download Settings</h2>
         </div>
         <div id="download-error" class="alert alert-error hidden"></div>
+        <div id="model-preview" class="model-preview hidden"></div>
         <form id="download-form" class="stack-form">
           <label class="field">
             <span>Selected Model ID</span>
@@ -221,6 +234,6 @@
     </div>
   </main>
 
-  <script src="/static/app.js?v=16"></script>
+  <script src="/static/app.js?v=18"></script>
 </body>
 </html>

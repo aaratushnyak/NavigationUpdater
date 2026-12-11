@@ -39,6 +39,8 @@ class DisplayAudioModel:
     brand: str
     region: str
     download_url: str
+    image_url: str = ""
+    platform_image_url: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -53,6 +55,8 @@ class DisplayAudioModel:
             "region": self.region,
             "download_code": "",
             "download_url": self.download_url,
+            "image_url": self.image_url,
+            "platform_image_url": self.platform_image_url,
             "source": "display_audio",
         }
 
@@ -60,6 +64,86 @@ class DisplayAudioModel:
 def _slugify(name: str, mcd: object) -> str:
     slug = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
     return f"{slug}_{mcd}" if mcd else slug
+
+
+def _full_portal_url(portal: str, path: object) -> str:
+    raw = str(path or "").strip()
+    if not raw:
+        return ""
+    if raw.startswith("http"):
+        return raw
+    return f"{portal}{raw}"
+
+
+def _extract_images_map(
+    portal: str, index_data: list[dict[str, object]]
+) -> dict[str, tuple[str, str]]:
+    """Map mcode (`mcd`) -> `(car_image_url, platform_image_url)` from latInfo JSON."""
+    images: dict[str, tuple[str, str]] = {}
+    for category in index_data:
+        for mdl in category.get("mdlList", []) or []:
+            rep_img = _full_portal_url(portal, mdl.get("repImg"))
+            for gen_rep in mdl.get("genRepList", []) or []:
+                for gen in gen_rep.get("genList", []) or []:
+                    car_img = _full_portal_url(portal, gen.get("carImg")) or rep_img
+                    for grp in gen.get("genGrp", []) or []:
+                        mcd = str(grp.get("mcd") or "").strip()
+                        if not mcd:
+                            continue
+                        pfm_img = _full_portal_url(portal, grp.get("img"))
+                        images[mcd] = (car_img, pfm_img)
+    return images
+
+
+_images_cache: dict[tuple[str, str], tuple[float, dict[str, tuple[str, str]]]] = {}
+
+
+async def fetch_vehicle_images(
+    brand: str,
+    region: str = "AUTO",
+    *,
+    http_client: httpx.AsyncClient | None = None,
+    timeout: float = 15.0,
+) -> dict[str, tuple[str, str]]:
+    """Fetch cached `(car_image_url, platform_image_url)` keyed by `mcode`."""
+    normalized_brand = brand.lower().strip()
+    if normalized_brand not in PORTAL_HOSTS:
+        return {}
+
+    async with HmgClient(http_client=http_client, timeout=timeout) as hmg:
+        resolved_region = await hmg.resolve_region(region)
+
+    cache_key = (normalized_brand, resolved_region)
+    cached = _images_cache.get(cache_key)
+    if cached and (time.monotonic() - cached[0]) < _CACHE_TTL_SECONDS:
+        return cached[1]
+
+    portal = PORTAL_HOSTS[normalized_brand]
+    brand_code = BRAND_CODES[normalized_brand]
+    lang = "KO" if resolved_region == "KR" else "EN"
+    index_url = f"{portal}/s3/static/latInfo/{brand_code}/{resolved_region}/{lang}.json"
+
+    own_client = http_client is None
+    client = http_client or httpx.AsyncClient(
+        timeout=httpx.Timeout(timeout),
+        headers={"User-Agent": WEB_USER_AGENT},
+        follow_redirects=True,
+    )
+    try:
+        idx_resp = await client.get(index_url)
+        if idx_resp.status_code != 200:
+            _images_cache[cache_key] = (time.monotonic(), {})
+            return {}
+        index_data = idx_resp.json()
+        if not isinstance(index_data, list):
+            _images_cache[cache_key] = (time.monotonic(), {})
+            return {}
+        images = _extract_images_map(portal, index_data)
+        _images_cache[cache_key] = (time.monotonic(), images)
+        return images
+    finally:
+        if own_client:
+            await client.aclose()
 
 
 def _extract_candidate_paths(index_data: list[dict[str, object]]) -> list[str]:
@@ -124,6 +208,9 @@ async def fetch_display_audio_models(
         if not isinstance(index_data, list):
             return resolved_region, []
 
+        images_by_mcd = _extract_images_map(portal, index_data)
+        _images_cache[cache_key] = (time.monotonic(), images_by_mcd)
+
         detail_paths = _extract_candidate_paths(index_data)
         if not detail_paths:
             _models_cache[cache_key] = (time.monotonic(), [])
@@ -147,6 +234,8 @@ async def fetch_display_audio_models(
                         continue
                     sw_vers = [str(v) for v in (sw.get("swVer") or []) if v]
                     version = sw_vers[0] if sw_vers else ""
+                    mcd = str(sw.get("mcd", "")).strip()
+                    car_img, pfm_img = images_by_mcd.get(mcd, ("", ""))
                     found.append(
                         DisplayAudioModel(
                             model=_slugify(gen_nm, sw.get("mcd", "")),
@@ -158,6 +247,8 @@ async def fetch_display_audio_models(
                             brand=normalized_brand,
                             region=resolved_region,
                             download_url=http_urls[0],
+                            image_url=car_img,
+                            platform_image_url=pfm_img,
                         )
                     )
                 return found

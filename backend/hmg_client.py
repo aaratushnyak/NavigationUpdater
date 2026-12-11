@@ -269,6 +269,7 @@ class VehicleModel:
             "brand": self.brand,
             "region": self.region,
             "download_code": self.download_code,
+            "mcode": self.mcode,
         }
 
 
