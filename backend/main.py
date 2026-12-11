@@ -32,7 +32,7 @@ FRONTEND_DIR = _resolve_frontend_dir()
 app = FastAPI(
     title="NavigationUpdater",
     description="Pure Python Web UI downloader for Hyundai, Kia, and Genesis infotainment updates.",
-    version="1.0.4",
+    version="1.0.5-beta.1",
 )
 
 manager = DownloadManager()
