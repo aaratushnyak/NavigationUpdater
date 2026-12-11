@@ -49,6 +49,14 @@ class DesktopApi:
         return str(chosen)
 
 
+def _restore_ld_library_path() -> None:
+    """Restore original LD_LIBRARY_PATH so external browsers/xdg-open work under PyInstaller."""
+    if "LD_LIBRARY_PATH_ORIG" in os.environ:
+        os.environ["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH_ORIG"]
+    else:
+        os.environ.pop("LD_LIBRARY_PATH", None)
+
+
 def main() -> None:
     settings.download_dir.mkdir(parents=True, exist_ok=True)
     port = _find_free_port()
@@ -85,6 +93,7 @@ def main() -> None:
     except Exception as exc:
         fallback_browser = True
         print(f"Native WebView unavailable ({exc}); opening browser at {url}")
+        _restore_ld_library_path()
         webbrowser.open(url)
         try:
             while thread.is_alive():
@@ -92,13 +101,12 @@ def main() -> None:
         except KeyboardInterrupt:
             pass
     finally:
-        if not fallback_browser or not thread.is_alive():
-            server.should_exit = True
-            thread.join(timeout=2.0)
-        else:
-            server.should_exit = True
-            thread.join(timeout=2.0)
+        server.should_exit = True
+        thread.join(timeout=2.0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
