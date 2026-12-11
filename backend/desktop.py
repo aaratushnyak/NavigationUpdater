@@ -7,6 +7,7 @@ from pathlib import Path
 import socket
 import threading
 import time
+import webbrowser
 
 # Default to ~/Downloads/NavigationUpdater when running outside Docker.
 os.environ.setdefault("DOWNLOAD_DIR", str(Path.home() / "Downloads" / "NavigationUpdater"))
@@ -67,21 +68,36 @@ def main() -> None:
     while not server.started and time.monotonic() < deadline:
         time.sleep(0.05)
 
+    url = f"http://127.0.0.1:{port}"
     api = DesktopApi()
     window = webview.create_window(
         "NavigationUpdater",
-        f"http://127.0.0.1:{port}",
+        url,
         width=1440,
         height=920,
         min_size=(1100, 760),
         js_api=api,
     )
     api.attach(window)
+    fallback_browser = False
     try:
         webview.start()
+    except Exception as exc:
+        fallback_browser = True
+        print(f"Native WebView unavailable ({exc}); opening browser at {url}")
+        webbrowser.open(url)
+        try:
+            while thread.is_alive():
+                thread.join(timeout=0.5)
+        except KeyboardInterrupt:
+            pass
     finally:
-        server.should_exit = True
-        thread.join(timeout=2.0)
+        if not fallback_browser or not thread.is_alive():
+            server.should_exit = True
+            thread.join(timeout=2.0)
+        else:
+            server.should_exit = True
+            thread.join(timeout=2.0)
 
 
 if __name__ == "__main__":
