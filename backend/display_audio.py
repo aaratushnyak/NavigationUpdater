@@ -247,3 +247,109 @@ async def download_display_audio(
     zip_path.unlink(missing_ok=True)
     progress_cb(100.0)
     log_cb(f"Extracted {extracted} file(s). Copy contents to a FAT32 USB drive.")
+
+
+async def search_by_vin(
+    *,
+    brand: str,
+    region: str,
+    vin: str,
+    http_client: httpx.AsyncClient | None = None,
+    timeout: float = 30.0,
+) -> dict[str, object]:
+    """Query the brand's official `/api/search/vin` endpoint for a 17-char VIN."""
+    normalized_brand = brand.lower().strip()
+    if normalized_brand not in PORTAL_HOSTS:
+        raise ValueError(f"Unsupported brand: {brand}")
+
+    cleaned_vin = vin.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{17}", cleaned_vin):
+        raise ValueError("VIN must be exactly 17 alphanumeric characters.")
+
+    async with HmgClient(http_client=http_client, timeout=timeout) as hmg:
+        resolved_region = await hmg.resolve_region(region)
+
+    portal = PORTAL_HOSTS[normalized_brand]
+    brand_code = BRAND_CODES[normalized_brand]
+    lang = "KO" if resolved_region == "KR" else "EN"
+
+    own_client = http_client is None
+    client = http_client or httpx.AsyncClient(
+        timeout=httpx.Timeout(timeout),
+        headers={"User-Agent": WEB_USER_AGENT},
+        follow_redirects=True,
+    )
+    try:
+        resp = await client.post(
+            f"{portal}/api/search/vin",
+            json={
+                "commonCode": {"brand": brand_code, "reg": resolved_region, "lang": lang},
+                "vin": cleaned_vin,
+            },
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+    finally:
+        if own_client:
+            await client.aclose()
+
+    status = int(payload.get("status", 0) or 0)
+    data = payload.get("data")
+    raw_msg = re.sub(r"<[^>]+>", " ", str(payload.get("message", ""))).strip()
+    if status != 200 or not data:
+        return {
+            "found": False,
+            "vin": cleaned_vin,
+            "brand": normalized_brand,
+            "region": resolved_region,
+            "status": status,
+            "message": raw_msg or "No public update found for this VIN.",
+            "models": [],
+        }
+
+    items = data if isinstance(data, list) else [data]
+    models: list[dict[str, object]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        gen_nm = " ".join(str(item.get("genNm") or item.get("carNm") or cleaned_vin).split())
+        sw_list = item.get("swInfo") or []
+        if sw_list:
+            for sw in sw_list:
+                down_info = sw.get("downInfo") or []
+                http_urls = [u for u in down_info if isinstance(u, str) and u.startswith("http")]
+                sw_vers = [str(v) for v in (sw.get("swVer") or []) if v]
+                models.append(
+                    {
+                        "model": _slugify(gen_nm, sw.get("mcd", "")),
+                        "name": gen_nm,
+                        "version": sw_vers[0] if sw_vers else "",
+                        "platform": str(sw.get("pfmNm") or ""),
+                        "dvs": str(sw.get("dvs") or ""),
+                        "source": "display_audio" if http_urls else "navigation",
+                        "download_url": http_urls[0] if http_urls else "",
+                    }
+                )
+        else:
+            models.append(
+                {
+                    "model": str(item.get("destPath") or item.get("carNo") or gen_nm),
+                    "name": gen_nm,
+                    "version": str(item.get("swVer") or ""),
+                    "platform": str(item.get("pfmNm") or ""),
+                    "dvs": str(item.get("dvs") or ""),
+                    "source": "navigation",
+                    "download_url": "",
+                }
+            )
+
+    return {
+        "found": len(models) > 0,
+        "vin": cleaned_vin,
+        "brand": normalized_brand,
+        "region": resolved_region,
+        "status": status,
+        "message": raw_msg or "Vehicle found.",
+        "models": models,
+    }

@@ -17,6 +17,13 @@ const els = {
   noticesModal: document.getElementById("notices-modal"),
   noticesCloseBtn: document.getElementById("notices-close-btn"),
   noticesBody: document.getElementById("notices-body"),
+  vinBtn: document.getElementById("vin-btn"),
+  vinModal: document.getElementById("vin-modal"),
+  vinCloseBtn: document.getElementById("vin-close-btn"),
+  vinForm: document.getElementById("vin-form"),
+  vinInput: document.getElementById("vin-input"),
+  vinSubmitBtn: document.getElementById("vin-submit-btn"),
+  vinResult: document.getElementById("vin-result"),
   chooseDirBtn: document.getElementById("choose-dir-btn"),
   healthPill: document.getElementById("health-pill"),
   regionPill: document.getElementById("region-pill"),
@@ -483,6 +490,78 @@ if (els.noticesBtn && els.noticesModal && els.noticesCloseBtn) {
   els.noticesCloseBtn.addEventListener("click", () => els.noticesModal.classList.add("hidden"));
   els.noticesModal.addEventListener("click", (e) => {
     if (e.target === els.noticesModal) els.noticesModal.classList.add("hidden");
+  });
+}
+
+if (els.vinBtn && els.vinModal && els.vinCloseBtn && els.vinForm) {
+  els.vinBtn.addEventListener("click", () => {
+    els.vinModal.classList.remove("hidden");
+    els.vinInput.focus();
+  });
+  els.vinCloseBtn.addEventListener("click", () => els.vinModal.classList.add("hidden"));
+  els.vinModal.addEventListener("click", (e) => {
+    if (e.target === els.vinModal) els.vinModal.classList.add("hidden");
+  });
+  els.vinForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const vin = els.vinInput.value.trim().toUpperCase();
+    if (!vin) return;
+    els.vinSubmitBtn.disabled = true;
+    els.vinSubmitBtn.textContent = "Checking...";
+    els.vinResult.innerHTML = '<p class="muted">Querying official portal...</p>';
+    try {
+      const region = els.regionSelect.value;
+      const res = await fetch(
+        `/api/search/vin?vin=${encodeURIComponent(vin)}&brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "VIN lookup failed");
+      if (!data.found || !data.models.length) {
+        els.vinResult.innerHTML = `<div class="alert alert-info">${escapeHtml(data.message)} (${escapeHtml(data.region)})</div>`;
+        return;
+      }
+      els.vinResult.innerHTML = data.models
+        .map(
+          (m) => `
+          <div class="notice-item">
+            <div>
+              <strong>${escapeHtml(m.name)}</strong>
+              <div class="muted" style="font-size: 0.78rem;">${escapeHtml(m.platform || m.source)} • <code>${escapeHtml(m.version || "—")}</code></div>
+            </div>
+            ${
+              m.download_url
+                ? `<button type="button" class="btn btn-small btn-accent vin-dl-btn" data-model="${escapeHtml(m.model)}" data-url="${escapeHtml(m.download_url)}">Download</button>`
+                : ""
+            }
+          </div>
+        `
+        )
+        .join("");
+
+      els.vinResult.querySelectorAll(".vin-dl-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const modelId = btn.getAttribute("data-model") || vin;
+          const dlUrl = btn.getAttribute("data-url") || "";
+          els.vinModal.classList.add("hidden");
+          await triggerDownload({
+            brand: state.brand,
+            region: data.region,
+            model: modelId,
+            subdir: `${state.brand}_${modelId}`,
+            concurrency: Number(els.dlConcurrency.value) || 6,
+            download_code: null,
+            download_url: dlUrl,
+            source: "display_audio",
+            version: null,
+          });
+        });
+      });
+    } catch (err) {
+      els.vinResult.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+    } finally {
+      els.vinSubmitBtn.disabled = false;
+      els.vinSubmitBtn.textContent = "Check VIN";
+    }
   });
 }
 

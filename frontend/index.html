@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NavigationUpdater</title>
   <link rel="icon" type="image/png" href="/static/icon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=15" />
+  <link rel="stylesheet" href="/static/styles.css?v=16" />
 </head>
 <body>
   <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
@@ -38,6 +38,23 @@
     </div>
   </div>
 
+  <div id="vin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vin-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <h2 id="vin-title">Search by VIN</h2>
+        <button type="button" id="vin-close-btn" class="btn btn-small">Close</button>
+      </div>
+      <form id="vin-form" class="stack-form">
+        <label class="field">
+          <span>17-Character Vehicle Identification Number (VIN)</span>
+          <input type="text" id="vin-input" maxlength="17" minlength="17" required placeholder="e.g. TMAH3813ALJ000001" style="text-transform: uppercase;" />
+        </label>
+        <button type="submit" id="vin-submit-btn" class="btn btn-primary">Check VIN</button>
+      </form>
+      <div id="vin-result" class="notices-list" style="margin-top: 0.9rem;"></div>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-title">
@@ -48,6 +65,7 @@
         </div>
       </div>
       <div class="topbar-meta">
+        <button type="button" id="vin-btn" class="btn btn-small">Search by VIN</button>
         <button type="button" id="notices-btn" class="btn btn-small">Release Notes</button>
         <button type="button" id="choose-dir-btn" class="btn btn-small hidden">Choose Folder / USB</button>
         <span id="region-pill" class="pill pill-muted hidden">Region: —</span>
@@ -203,6 +221,6 @@
     </div>
   </main>
 
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=16"></script>
 </body>
 </html>

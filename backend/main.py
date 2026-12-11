@@ -14,7 +14,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from backend.config import settings
-from backend.display_audio import fetch_display_audio_models
+from backend.display_audio import fetch_display_audio_models, search_by_vin
 from backend.hmg_client import (
     SUPPORTED_BRANDS,
     SUPPORTED_REGIONS,
@@ -153,6 +153,25 @@ async def list_display_audio_models(
         "count": len(models),
         "models": [m.to_dict() for m in models],
     }
+
+
+@app.get("/api/search/vin")
+async def lookup_vin(
+    vin: str = Query(..., min_length=17, max_length=17, description="17-character VIN"),
+    brand: str = Query(default="hyundai"),
+    region: str = Query(default="AUTO"),
+) -> dict[str, object]:
+    try:
+        return await search_by_vin(
+            brand=brand,
+            region=region,
+            vin=vin,
+            timeout=settings.request_timeout_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (HmgApiError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/notices")

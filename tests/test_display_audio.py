@@ -7,7 +7,7 @@ import zipfile
 import httpx
 import pytest
 
-from backend.display_audio import _safe_extract_zip, fetch_display_audio_models
+from backend.display_audio import _safe_extract_zip, fetch_display_audio_models, search_by_vin
 
 
 @pytest.mark.anyio
@@ -82,3 +82,40 @@ def test_safe_extract_zip(tmp_path: Path) -> None:
     count = _safe_extract_zip(zip_path, out_dir)
     assert count == 1
     assert (out_dir / "update" / "firmware.bin").read_bytes() == b"display-audio-fw"
+
+
+@pytest.mark.anyio
+async def test_search_by_vin_with_mock_transport() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/api/search/vin"):
+            return httpx.Response(
+                200,
+                json={
+                    "status": 200,
+                    "message": "success",
+                    "data": {
+                        "genNm": "i30 2020",
+                        "swInfo": [
+                            {
+                                "mcd": 123,
+                                "pfmNm": "Display Audio",
+                                "dvs": "Gen2V",
+                                "swVer": ["PDe_PE.EUR.D2V.001.001.210621"],
+                                "downInfo": ["https://mobis-sw.haecdn.com/d2v/PDe.zip"],
+                            }
+                        ],
+                    },
+                },
+            )
+        raise AssertionError(f"Unexpected request: {request.url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        res = await search_by_vin(
+            brand="hyundai",
+            region="EU",
+            vin="TMAH3813ALJ000001",
+            http_client=http,
+        )
+        assert res["found"] is True
+        assert res["models"][0]["name"] == "i30 2020"
+        assert res["models"][0]["download_url"].endswith("/PDe.zip")
