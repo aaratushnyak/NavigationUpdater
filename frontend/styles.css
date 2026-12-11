@@ -112,6 +112,45 @@ code {
   padding-bottom: 1.5rem;
 }
 
+@media (min-width: 921px) {
+  html,
+  body {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .grid-layout {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    padding-bottom: 1rem;
+  }
+
+  .grid-layout > .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .grid-layout > .card .table-wrap {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .side-column {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
 @media (max-width: 920px) {
   .grid-layout {
     grid-template-columns: 1fr;
