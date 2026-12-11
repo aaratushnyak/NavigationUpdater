@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 desktop = [
-    "pywebview>=5.3",
+    "pywebview>=5.3; sys_platform != 'linux'",
     "pyinstaller>=6.10",
 ]
 dev = [

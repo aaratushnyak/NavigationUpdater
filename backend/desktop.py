@@ -1,19 +1,22 @@
-"""Cross-platform Desktop entrypoint using pywebview + embedded FastAPI server."""
+"""Cross-platform Desktop entrypoint with embedded FastAPI server."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+import shutil
 import socket
+import subprocess
+import sys
 import threading
 import time
+from typing import Any
 import webbrowser
 
 # Default to ~/Downloads/NavigationUpdater when running outside Docker.
 os.environ.setdefault("DOWNLOAD_DIR", str(Path.home() / "Downloads" / "NavigationUpdater"))
 
 import uvicorn
-import webview
 
 from backend.config import settings
 from backend.main import app
@@ -28,17 +31,18 @@ def _find_free_port() -> int:
 class DesktopApi:
     """JS-accessible bridge for native OS dialogs."""
 
-    def __init__(self) -> None:
-        self._window: webview.Window | None = None
+    def __init__(self, folder_dialog_type: Any) -> None:
+        self._folder_dialog_type = folder_dialog_type
+        self._window: Any = None
 
-    def attach(self, window: webview.Window) -> None:
+    def attach(self, window: Any) -> None:
         self._window = window
 
     def choose_download_dir(self) -> str | None:
         if self._window is None:
             return None
         selected = self._window.create_file_dialog(
-            webview.FOLDER_DIALOG,
+            self._folder_dialog_type,
             directory=str(settings.download_dir),
         )
         if not selected:
@@ -55,6 +59,39 @@ def _restore_ld_library_path() -> None:
         os.environ["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH_ORIG"]
     else:
         os.environ.pop("LD_LIBRARY_PATH", None)
+
+
+def _open_linux_browser(url: str) -> None:
+    """Open the UI in a Chromium app window if available, otherwise default browser."""
+    _restore_ld_library_path()
+    for browser_bin in (
+        "google-chrome",
+        "chromium",
+        "chromium-browser",
+        "brave-browser",
+        "microsoft-edge",
+    ):
+        exe = shutil.which(browser_bin)
+        if exe:
+            try:
+                subprocess.Popen(
+                    [exe, f"--app={url}"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return
+            except OSError:
+                continue
+    webbrowser.open(url)
+
+
+def _wait_for_server_exit(thread: threading.Thread) -> None:
+    try:
+        while thread.is_alive():
+            thread.join(timeout=0.5)
+    except KeyboardInterrupt:
+        pass
 
 
 def main() -> None:
@@ -77,29 +114,31 @@ def main() -> None:
         time.sleep(0.05)
 
     url = f"http://127.0.0.1:{port}"
-    api = DesktopApi()
-    window = webview.create_window(
-        "NavigationUpdater",
-        url,
-        width=1440,
-        height=920,
-        min_size=(1100, 760),
-        js_api=api,
-    )
-    api.attach(window)
-    fallback_browser = False
     try:
-        webview.start()
-    except Exception as exc:
-        fallback_browser = True
-        print(f"Native WebView unavailable ({exc}); opening browser at {url}")
-        _restore_ld_library_path()
-        webbrowser.open(url)
-        try:
-            while thread.is_alive():
-                thread.join(timeout=0.5)
-        except KeyboardInterrupt:
-            pass
+        if sys.platform.startswith("linux"):
+            print(f"NavigationUpdater running at {url} (Press Ctrl+C to quit)")
+            _open_linux_browser(url)
+            _wait_for_server_exit(thread)
+        else:
+            import webview
+
+            api = DesktopApi(webview.FOLDER_DIALOG)
+            window = webview.create_window(
+                "NavigationUpdater",
+                url,
+                width=1440,
+                height=920,
+                min_size=(1100, 760),
+                js_api=api,
+            )
+            api.attach(window)
+            try:
+                webview.start()
+            except Exception as exc:
+                print(f"Native WebView unavailable ({exc}); opening browser at {url}")
+                _restore_ld_library_path()
+                webbrowser.open(url)
+                _wait_for_server_exit(thread)
     finally:
         server.should_exit = True
         thread.join(timeout=2.0)
