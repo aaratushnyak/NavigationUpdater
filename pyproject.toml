@@ -1,6 +1,6 @@
 [project]
 name = "navigation-updater"
-version = "1.0.4"
+version = "1.0.5"
 description = "Pure Python Web UI & Docker downloader for Hyundai, Kia, and Genesis navigation updates on Linux."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 desktop = [
-    "pywebview>=5.3",
+    "pywebview>=5.3; sys_platform != 'linux'",
     "pyinstaller>=6.10",
 ]
 dev = [

@@ -60,6 +60,14 @@ class HmgApiError(RuntimeError):
     """Raised when an HMG Navigation Update API call fails."""
 
 
+def _is_legacy_genesis(car: VehicleModel) -> bool:
+    return (
+        "genesis" in car.name.lower()
+        or "genesis" in car.model.lower()
+        or "genesis" in car.vcl_name.lower()
+    )
+
+
 def base_url_for_region(region: str) -> str:
     """Return the regional API base URL."""
     if region.upper() in ("EU", "RU", "TR"):
@@ -243,6 +251,7 @@ class VehicleModel:
     region: str
     download_code: str
     mcode: str
+    platform_code: str = ""
 
     def matches_sw_version(self, sw_ver: str) -> bool:
         """Return True if `sw_ver` matches any `swVerIdxs` glob pattern or known version."""
@@ -265,6 +274,8 @@ class VehicleModel:
             "brand": self.brand,
             "region": self.region,
             "download_code": self.download_code,
+            "mcode": self.mcode,
+            "platform_code": self.platform_code,
         }
 
 
@@ -346,15 +357,10 @@ class HmgClient:
             return await self.get_region()
         return region.upper()
 
-    async def get_cars(self, brand: str, region: str = "AUTO") -> list[VehicleModel]:
-        normalized_brand = brand.lower().strip()
-        if normalized_brand not in BRAND_CODES:
-            raise ValueError(f"Unsupported brand: {brand}")
-
-        brand_code = BRAND_CODES[normalized_brand]
-        resolved_region = await self.resolve_region(region)
+    async def _fetch_brand_cars(
+        self, normalized_brand: str, brand_code: str, resolved_region: str
+    ) -> list[VehicleModel]:
         guid = await self.get_guid(resolved_region)
-
         url = f"{base_url_for_region(resolved_region)}/car/list"
         body = {
             "brand": brand_code,
@@ -386,9 +392,30 @@ class HmgClient:
                     region=resolved_region,
                     download_code=car["downloadCode"],
                     mcode=str(car.get("mcode", "")),
+                    platform_code=str(car.get("platformCode", "")),
                 )
             )
         return models
+
+    async def get_cars(self, brand: str, region: str = "AUTO") -> list[VehicleModel]:
+        normalized_brand = brand.lower().strip()
+        if normalized_brand not in BRAND_CODES:
+            raise ValueError(f"Unsupported brand: {brand}")
+
+        resolved_region = await self.resolve_region(region)
+        if normalized_brand == "hyundai":
+            hm_cars = await self._fetch_brand_cars("hyundai", BRAND_CODES["hyundai"], resolved_region)
+            return [c for c in hm_cars if not _is_legacy_genesis(c)]
+
+        if normalized_brand == "genesis":
+            gn_cars = await self._fetch_brand_cars("genesis", BRAND_CODES["genesis"], resolved_region)
+            hm_cars = await self._fetch_brand_cars("hyundai", BRAND_CODES["hyundai"], resolved_region)
+            legacy_genesis = [c for c in hm_cars if _is_legacy_genesis(c)]
+            return gn_cars + legacy_genesis
+
+        return await self._fetch_brand_cars(
+            normalized_brand, BRAND_CODES[normalized_brand], resolved_region
+        )
 
     async def get_notices(
         self, brand: str, region: str = "AUTO", lang: str = "EN"

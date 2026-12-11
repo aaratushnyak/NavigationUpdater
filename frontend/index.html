@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NavigationUpdater</title>
   <link rel="icon" type="image/png" href="/static/icon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=13" />
+  <link rel="stylesheet" href="/static/styles.css?v=22" />
 </head>
 <body>
   <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
@@ -38,6 +38,35 @@
     </div>
   </div>
 
+  <div id="vin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vin-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <h2 id="vin-title">Search by VIN</h2>
+        <button type="button" id="vin-close-btn" class="btn btn-small">Close</button>
+      </div>
+      <form id="vin-form" class="stack-form">
+        <label class="field">
+          <span>17-Character Vehicle Identification Number (VIN)</span>
+          <input type="text" id="vin-input" maxlength="17" minlength="17" required placeholder="e.g. TMAH3813ALJ000001" style="text-transform: uppercase;" />
+        </label>
+        <button type="submit" id="vin-submit-btn" class="btn btn-primary">Check VIN</button>
+      </form>
+      <div id="vin-result" class="notices-list" style="margin-top: 0.9rem;"></div>
+    </div>
+  </div>
+
+  <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+    <div class="modal-card image-modal-card">
+      <div class="row-between">
+        <h2 id="image-modal-title">Preview</h2>
+        <button type="button" id="image-modal-close-btn" class="btn btn-small">Close</button>
+      </div>
+      <div class="image-modal-body">
+        <img id="image-modal-img" class="image-modal-img" src="" alt="" />
+      </div>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-title">
@@ -48,6 +77,7 @@
         </div>
       </div>
       <div class="topbar-meta">
+        <button type="button" id="vin-btn" class="btn btn-small">Search by VIN</button>
         <button type="button" id="notices-btn" class="btn btn-small">Release Notes</button>
         <button type="button" id="choose-dir-btn" class="btn btn-small hidden">Choose Folder / USB</button>
         <span id="region-pill" class="pill pill-muted hidden">Region: —</span>
@@ -68,6 +98,15 @@
         <button type="button" class="tab-btn active" data-brand="hyundai">Hyundai</button>
         <button type="button" class="tab-btn" data-brand="kia">Kia</button>
         <button type="button" class="tab-btn" data-brand="genesis">Genesis</button>
+      </div>
+
+      <div class="source-tabs" role="tablist" aria-label="System Type">
+        <button type="button" class="source-btn active" data-source="navigation">Navigation (exFAT)</button>
+        <button type="button" class="source-btn" data-source="display_audio">Display Audio (Non-Nav / FAT32)</button>
+      </div>
+
+      <div id="display-audio-banner" class="alert alert-info hidden">
+        <strong>No-Navigation Head Unit (Display Audio):</strong> Uses a <strong>FAT32</strong> USB drive (no <code>.ver</code> file). Public packages are mainly published for <strong>US / CA / AU</strong>.
       </div>
 
       <form id="filter-form" class="controls-row">
@@ -113,7 +152,7 @@
           <thead>
             <tr>
               <th>Vehicle</th>
-              <th>Model ID</th>
+              <th>Years</th>
               <th>Latest Version</th>
               <th class="col-action">Actions</th>
             </tr>
@@ -134,6 +173,7 @@
           <h2>2. Download Settings</h2>
         </div>
         <div id="download-error" class="alert alert-error hidden"></div>
+        <div id="model-preview" class="model-preview hidden"></div>
         <form id="download-form" class="stack-form">
           <label class="field">
             <span>Selected Model ID</span>
@@ -194,6 +234,6 @@
     </div>
   </main>
 
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=22"></script>
 </body>
 </html>

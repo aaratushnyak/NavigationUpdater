@@ -73,9 +73,30 @@ async def test_hmg_client_get_cars_with_mock_transport() -> None:
             )
         if request.url.path.endswith("/car/list"):
             body = json.loads(request.content.decode())
-            assert body["brand"] == "HM"
             assert body["region"] == "EU"
             assert request.headers["Authorization"].startswith("Basic ")
+            if body["brand"] == "GN":
+                return httpx.Response(
+                    200,
+                    json={
+                        "respCode": "0000",
+                        "respMsg": "OK",
+                        "data": {
+                            "cars": [
+                                {
+                                    "destPath": "G80_EU",
+                                    "downloadCode": "G80CODE",
+                                    "dvcName": "G80",
+                                    "vclName": "G80",
+                                    "swVers": ["RG3.EUR.S5W_L.001"],
+                                    "swVerIdxs": ["RG3.EUR.S5W_L.???"],
+                                    "mcode": "50",
+                                }
+                            ]
+                        },
+                    },
+                )
+            assert body["brand"] == "HM"
             return httpx.Response(
                 200,
                 json={
@@ -91,7 +112,16 @@ async def test_hmg_client_get_cars_with_mock_transport() -> None:
                                 "swVers": ["NX4_E.EUR.S5W_L.001"],
                                 "swVerIdxs": ["NX4_E.EUR.S5W_L.???"],
                                 "mcode": "42",
-                            }
+                            },
+                            {
+                                "destPath": "2017_Genesis_G80_EU",
+                                "downloadCode": "DHPECODE",
+                                "dvcName": "2017 Genesis G80",
+                                "vclName": "Genesis",
+                                "swVers": ["DHPE.EUR.SOP.XX.013"],
+                                "swVerIdxs": ["DHPE.EUR.SOP.XX.???"],
+                                "mcode": "11",
+                            },
                         ]
                     },
                 },
@@ -123,6 +153,10 @@ async def test_hmg_client_get_cars_with_mock_transport() -> None:
         assert cars[0].download_code == "CODE123"
         assert cars[0].matches_sw_version("NX4_E.EUR.S5W_L.999") is True
         assert cars[0].matches_sw_version("PD.EUR.SOP.017") is False
+
+        genesis_cars = await client.get_cars("genesis", "EU")
+        assert [c.model for c in genesis_cars] == ["G80_EU", "2017_Genesis_G80_EU"]
+        assert genesis_cars[1].brand_code == "HM"
 
         notices = await client.get_notices("hyundai", "EU")
         assert len(notices) == 1

@@ -11,10 +11,12 @@ from typing import Literal
 import uuid
 
 from backend.config import settings
+from backend.display_audio import download_display_audio, fetch_display_audio_models
 from backend.downloader import DownloadCancelledError, download_firmware
 from backend.hmg_client import SUPPORTED_BRANDS, HmgClient, VehicleModel
 
 JobStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
+DownloadSource = Literal["navigation", "display_audio"]
 
 
 def resolve_output_dir(subdir: str | None) -> Path:
@@ -43,6 +45,8 @@ class DownloadJob:
     output_dir: Path
     concurrency: int
     download_code: str | None = None
+    download_url: str | None = None
+    source: DownloadSource = "navigation"
     version: str | None = None
     status: JobStatus = "queued"
     progress: float = 0.0
@@ -57,6 +61,7 @@ class DownloadJob:
             "id": self.id,
             "brand": self.brand,
             "model": self.model,
+            "source": self.source,
             "version": self.version,
             "region": self.region,
             "output_dir": str(self.output_dir),
@@ -92,6 +97,8 @@ class DownloadManager:
         subdir: str | None = None,
         concurrency: int | None = None,
         download_code: str | None = None,
+        download_url: str | None = None,
+        source: DownloadSource = "navigation",
         version: str | None = None,
     ) -> DownloadJob:
         normalized_brand = brand.lower().strip()
@@ -108,6 +115,8 @@ class DownloadManager:
             output_dir=output_dir,
             concurrency=concurrency or settings.default_concurrency,
             download_code=download_code.strip() if download_code else None,
+            download_url=download_url.strip() if download_url else None,
+            source=source,
             version=version.strip() if version else None,
         )
         self._jobs[job_id] = job
@@ -153,18 +162,46 @@ class DownloadManager:
             job.progress = max(job.progress, pct)
 
         try:
-            async with HmgClient(timeout=settings.request_timeout_seconds) as client:
-                car = await self._resolve_vehicle(client, job)
-                job.version = car.version
-                await download_firmware(
-                    client=client,
-                    car=car,
+            if job.source == "display_audio":
+                url = job.download_url
+                name = job.model
+                if not url:
+                    _, da_models = await fetch_display_audio_models(
+                        job.brand, job.region, timeout=settings.request_timeout_seconds
+                    )
+                    match = next(
+                        (m for m in da_models if m.model.lower() == job.model.lower()),
+                        None,
+                    )
+                    if not match:
+                        raise ValueError(
+                            f"Display Audio model '{job.model}' not found for {job.brand} ({job.region})."
+                        )
+                    url = match.download_url
+                    name = match.name
+                    job.version = match.version
+
+                await download_display_audio(
+                    url=url,
+                    model_name=name,
                     output_dir=job.output_dir,
-                    concurrency=job.concurrency,
                     log_cb=log_cb,
                     progress_cb=progress_cb,
                     cancel_event=job.cancel_event,
                 )
+            else:
+                async with HmgClient(timeout=settings.request_timeout_seconds) as client:
+                    car = await self._resolve_vehicle(client, job)
+                    job.version = car.version
+                    await download_firmware(
+                        client=client,
+                        car=car,
+                        output_dir=job.output_dir,
+                        concurrency=job.concurrency,
+                        log_cb=log_cb,
+                        progress_cb=progress_cb,
+                        cancel_event=job.cancel_event,
+                    )
 
             if job.status != "cancelled":
                 job.status = "completed"

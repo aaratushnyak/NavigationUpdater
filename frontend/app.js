@@ -1,7 +1,9 @@
 const state = {
   brand: "hyundai",
+  source: "navigation",
   models: [],
   selectedModel: "",
+  selectedDownloadUrl: "",
   lastCompletedCount: 0,
   pollTimer: null,
 };
@@ -15,10 +17,23 @@ const els = {
   noticesModal: document.getElementById("notices-modal"),
   noticesCloseBtn: document.getElementById("notices-close-btn"),
   noticesBody: document.getElementById("notices-body"),
+  vinBtn: document.getElementById("vin-btn"),
+  vinModal: document.getElementById("vin-modal"),
+  vinCloseBtn: document.getElementById("vin-close-btn"),
+  vinForm: document.getElementById("vin-form"),
+  vinInput: document.getElementById("vin-input"),
+  vinSubmitBtn: document.getElementById("vin-submit-btn"),
+  vinResult: document.getElementById("vin-result"),
+  imageModal: document.getElementById("image-modal"),
+  imageModalTitle: document.getElementById("image-modal-title"),
+  imageModalImg: document.getElementById("image-modal-img"),
+  imageModalCloseBtn: document.getElementById("image-modal-close-btn"),
   chooseDirBtn: document.getElementById("choose-dir-btn"),
   healthPill: document.getElementById("health-pill"),
   regionPill: document.getElementById("region-pill"),
   tabBtns: document.querySelectorAll(".tab-btn"),
+  sourceBtns: document.querySelectorAll(".source-btn"),
+  displayAudioBanner: document.getElementById("display-audio-banner"),
   filterForm: document.getElementById("filter-form"),
   regionSelect: document.getElementById("region-select"),
   loadModelsBtn: document.getElementById("load-models-btn"),
@@ -26,6 +41,7 @@ const els = {
   modelsCount: document.getElementById("models-count"),
   modelsError: document.getElementById("models-error"),
   modelsTbody: document.getElementById("models-tbody"),
+  modelPreview: document.getElementById("model-preview"),
   downloadForm: document.getElementById("download-form"),
   downloadError: document.getElementById("download-error"),
   dlModel: document.getElementById("dl-model"),
@@ -67,6 +83,9 @@ async function fetchHealth() {
     if (data.version && els.appVersion) {
       els.appVersion.textContent = `v${data.version}`;
     }
+    if (data.browser_lifecycle && !window._desktopEventSource) {
+      window._desktopEventSource = new EventSource("/api/desktop/events");
+    }
     if (data.status === "ok") {
       els.healthPill.textContent = `Ready • ${data.download_dir}`;
       els.healthPill.className = "pill pill-ok";
@@ -91,8 +110,10 @@ async function loadModels(event) {
     '<tr><td colspan="4" class="empty-cell">Fetching models from Hyundai servers...</td></tr>';
 
   try {
+    const endpoint =
+      state.source === "display_audio" ? "/api/display-audio/models" : "/api/models";
     const res = await fetch(
-      `/api/models?brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
+      `${endpoint}?brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
     );
     const data = await res.json();
     if (!res.ok) {
@@ -114,11 +135,78 @@ async function loadModels(event) {
   }
 }
 
-function selectModel(modelId, code) {
+function openImageModal(src, title) {
+  if (!els.imageModal || !els.imageModalImg || !src) return;
+  els.imageModalTitle.textContent = title || "Preview";
+  els.imageModalImg.src = src;
+  els.imageModalImg.alt = title || "Preview";
+  els.imageModal.classList.remove("hidden");
+}
+
+function closeImageModal() {
+  if (!els.imageModal) return;
+  els.imageModal.classList.add("hidden");
+  if (els.imageModalImg) els.imageModalImg.src = "";
+}
+
+if (els.imageModalCloseBtn && els.imageModal) {
+  els.imageModalCloseBtn.addEventListener("click", closeImageModal);
+  els.imageModal.addEventListener("click", (e) => {
+    if (e.target === els.imageModal) closeImageModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !els.imageModal.classList.contains("hidden")) {
+      closeImageModal();
+    }
+  });
+}
+
+function renderModelPreview(model) {
+  if (!els.modelPreview) return;
+  if (!model || (!model.image_url && !model.platform_image_url)) {
+    els.modelPreview.classList.add("hidden");
+    els.modelPreview.innerHTML = "";
+    return;
+  }
+
+  const carImg = model.image_url
+    ? `<img class="model-preview-car" src="${escapeHtml(model.image_url)}" alt="${escapeHtml(model.name)}" title="Click to view full size" data-full-src="${escapeHtml(model.image_url)}" data-full-title="${escapeHtml(model.name)}" onerror="this.remove()" />`
+    : "";
+  const pfmImg = model.platform_image_url
+    ? `<img class="model-preview-pfm" src="${escapeHtml(model.platform_image_url)}" alt="Head unit" title="Click to view full size" data-full-src="${escapeHtml(model.platform_image_url)}" data-full-title="${escapeHtml(model.name)} — Head Unit" onerror="this.remove()" />`
+    : "";
+
+  const metaLine = [model.years, model.generation, model.model].filter(Boolean).join(" • ");
+  els.modelPreview.innerHTML = `
+    <div class="model-preview-media">
+      ${carImg}
+      ${pfmImg}
+    </div>
+    <div class="model-preview-info">
+      <strong>${escapeHtml(model.name)}</strong>
+      ${metaLine ? `<div class="muted">${escapeHtml(metaLine)}</div>` : ""}
+      <div class="muted">${escapeHtml(model.version || model.model)}</div>
+    </div>
+  `;
+  els.modelPreview.querySelectorAll("img[data-full-src]").forEach((img) => {
+    img.addEventListener("click", () => {
+      openImageModal(
+        img.getAttribute("data-full-src"),
+        img.getAttribute("data-full-title")
+      );
+    });
+  });
+  els.modelPreview.classList.remove("hidden");
+}
+
+function selectModel(modelId, code, downloadUrl) {
   state.selectedModel = modelId;
+  state.selectedDownloadUrl = downloadUrl || "";
   els.dlModel.value = modelId;
   els.dlCode.value = code || "";
   els.dlSubdir.value = `${state.brand}_${modelId}`;
+  const matched = state.models.find((m) => m.model === modelId) || null;
+  renderModelPreview(matched);
   renderModels();
 }
 
@@ -144,14 +232,20 @@ function renderModels() {
       m.model.toLowerCase().includes(query) ||
       m.name.toLowerCase().includes(query) ||
       m.version.toLowerCase().includes(query) ||
+      (m.years && m.years.toLowerCase().includes(query)) ||
+      (m.generation && m.generation.toLowerCase().includes(query)) ||
       matchesSwIdx(m, rawQuery)
     );
   });
 
   els.modelsCount.textContent = `${filtered.length} models`;
   if (!filtered.length) {
+    const msg =
+      state.source === "display_audio" && !rawQuery
+        ? "No public Display Audio packages published for this brand/region (try US or CA)."
+        : "No matching models found.";
     els.modelsTbody.innerHTML =
-      '<tr><td colspan="4" class="empty-cell">No matching models found.</td></tr>';
+      `<tr><td colspan="4" class="empty-cell">${msg}</td></tr>`;
     return;
   }
 
@@ -160,16 +254,18 @@ function renderModels() {
       const isSelected = m.model === state.selectedModel;
       const isSwMatch = rawQuery.length >= 4 && matchesSwIdx(m, rawQuery);
       return `
-        <tr class="${isSelected ? "selected" : ""}" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
+        <tr class="${isSelected ? "selected" : ""}" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}" data-url="${escapeHtml(m.download_url || "")}">
           <td>
             <strong>${escapeHtml(m.name)}</strong>
+            ${state.source === "display_audio" || m.source === "display_audio" ? '<span class="badge badge-cancelled" style="margin-left: 0.35rem;">No Nav • FAT32</span>' : ""}
+            ${m.dvs ? `<span class="badge badge-queued" style="margin-left: 0.35rem;">${escapeHtml(m.dvs)}</span>` : ""}
             ${isSwMatch ? '<span class="badge badge-completed" style="margin-left: 0.35rem;">SW Match</span>' : ""}
           </td>
-          <td><code>${escapeHtml(m.model)}</code></td>
+          <td>${escapeHtml(m.years || "—")}</td>
           <td><code>${escapeHtml(m.version || "—")}</code></td>
           <td class="col-action">
             <div class="action-group">
-              <button type="button" class="btn btn-small quick-dl-btn btn-accent" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}">
+              <button type="button" class="btn btn-small quick-dl-btn btn-accent" data-model="${escapeHtml(m.model)}" data-code="${escapeHtml(m.download_code || "")}" data-url="${escapeHtml(m.download_url || "")}">
                 Download
               </button>
             </div>
@@ -182,7 +278,11 @@ function renderModels() {
   els.modelsTbody.querySelectorAll("tr[data-model]").forEach((row) => {
     row.addEventListener("click", (e) => {
       if (e.target.closest("button")) return;
-      selectModel(row.getAttribute("data-model"), row.getAttribute("data-code"));
+      selectModel(
+        row.getAttribute("data-model"),
+        row.getAttribute("data-code"),
+        row.getAttribute("data-url")
+      );
     });
   });
 
@@ -190,7 +290,8 @@ function renderModels() {
     btn.addEventListener("click", async () => {
       const modelId = btn.getAttribute("data-model") || "";
       const code = btn.getAttribute("data-code") || "";
-      selectModel(modelId, code);
+      const dlUrl = btn.getAttribute("data-url") || "";
+      selectModel(modelId, code, dlUrl);
       await triggerDownload({
         brand: state.brand,
         region: els.regionSelect.value,
@@ -198,6 +299,8 @@ function renderModels() {
         subdir: `${state.brand}_${modelId}`,
         concurrency: Number(els.dlConcurrency.value) || 6,
         download_code: code || null,
+        download_url: dlUrl || null,
+        source: state.source,
         version: null,
       });
     });
@@ -237,6 +340,8 @@ async function startDownload(event) {
     subdir: els.dlSubdir.value.trim() || null,
     concurrency: Number(els.dlConcurrency.value) || 6,
     download_code: els.dlCode.value.trim() || null,
+    download_url: state.selectedDownloadUrl || null,
+    source: state.source,
     version: els.dlVersion.value.trim() || null,
   });
 }
@@ -284,6 +389,7 @@ function renderJobs(jobs) {
           <div class="job-head">
             <div>
               <strong>${escapeHtml(job.brand.toUpperCase())}</strong> • <code>${escapeHtml(job.model)}</code>
+              ${job.source === "display_audio" ? '<span class="badge badge-cancelled">No Nav • FAT32</span>' : ""}
               <span class="badge badge-${escapeHtml(job.status)}">${escapeHtml(job.status)}</span>
             </div>
             <button type="button" class="btn btn-small ${active ? "btn-danger" : ""} job-action-btn" data-id="${escapeHtml(job.id)}">
@@ -335,7 +441,7 @@ async function fetchFiles() {
           <div class="file-meta">
             <span>${entry.is_dir ? "📁" : "📄"}</span>
             <strong class="file-name" title="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</strong>
-            ${entry.has_ver ? '<span class="badge badge-completed">USB Ready</span>' : ""}
+            ${entry.has_ver ? '<span class="badge badge-completed">Nav • exFAT</span>' : (entry.is_dir ? '<span class="badge badge-cancelled">No Nav • FAT32</span>' : "")}
           </div>
           <div class="file-actions">
             <span class="muted">${formatBytes(entry.size_bytes)}</span>
@@ -365,7 +471,23 @@ els.tabBtns.forEach((btn) => {
     if (!brand || brand === state.brand) return;
     state.brand = brand;
     state.selectedModel = "";
+    state.selectedDownloadUrl = "";
     els.tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+    loadModels();
+  });
+});
+
+els.sourceBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const source = btn.getAttribute("data-source");
+    if (!source || source === state.source) return;
+    state.source = source;
+    state.selectedModel = "";
+    state.selectedDownloadUrl = "";
+    els.sourceBtns.forEach((b) => b.classList.toggle("active", b === btn));
+    if (els.displayAudioBanner) {
+      els.displayAudioBanner.classList.toggle("hidden", source !== "display_audio");
+    }
     loadModels();
   });
 });
@@ -444,6 +566,78 @@ if (els.noticesBtn && els.noticesModal && els.noticesCloseBtn) {
   els.noticesCloseBtn.addEventListener("click", () => els.noticesModal.classList.add("hidden"));
   els.noticesModal.addEventListener("click", (e) => {
     if (e.target === els.noticesModal) els.noticesModal.classList.add("hidden");
+  });
+}
+
+if (els.vinBtn && els.vinModal && els.vinCloseBtn && els.vinForm) {
+  els.vinBtn.addEventListener("click", () => {
+    els.vinModal.classList.remove("hidden");
+    els.vinInput.focus();
+  });
+  els.vinCloseBtn.addEventListener("click", () => els.vinModal.classList.add("hidden"));
+  els.vinModal.addEventListener("click", (e) => {
+    if (e.target === els.vinModal) els.vinModal.classList.add("hidden");
+  });
+  els.vinForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const vin = els.vinInput.value.trim().toUpperCase();
+    if (!vin) return;
+    els.vinSubmitBtn.disabled = true;
+    els.vinSubmitBtn.textContent = "Checking...";
+    els.vinResult.innerHTML = '<p class="muted">Querying official portal...</p>';
+    try {
+      const region = els.regionSelect.value;
+      const res = await fetch(
+        `/api/search/vin?vin=${encodeURIComponent(vin)}&brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "VIN lookup failed");
+      if (!data.found || !data.models.length) {
+        els.vinResult.innerHTML = `<div class="alert alert-info">${escapeHtml(data.message)} (${escapeHtml(data.region)})</div>`;
+        return;
+      }
+      els.vinResult.innerHTML = data.models
+        .map(
+          (m) => `
+          <div class="notice-item">
+            <div>
+              <strong>${escapeHtml(m.name)}</strong>
+              <div class="muted" style="font-size: 0.78rem;">${escapeHtml(m.platform || m.source)} • <code>${escapeHtml(m.version || "—")}</code></div>
+            </div>
+            ${
+              m.download_url
+                ? `<button type="button" class="btn btn-small btn-accent vin-dl-btn" data-model="${escapeHtml(m.model)}" data-url="${escapeHtml(m.download_url)}">Download</button>`
+                : ""
+            }
+          </div>
+        `
+        )
+        .join("");
+
+      els.vinResult.querySelectorAll(".vin-dl-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const modelId = btn.getAttribute("data-model") || vin;
+          const dlUrl = btn.getAttribute("data-url") || "";
+          els.vinModal.classList.add("hidden");
+          await triggerDownload({
+            brand: state.brand,
+            region: data.region,
+            model: modelId,
+            subdir: `${state.brand}_${modelId}`,
+            concurrency: Number(els.dlConcurrency.value) || 6,
+            download_code: null,
+            download_url: dlUrl,
+            source: "display_audio",
+            version: null,
+          });
+        });
+      });
+    } catch (err) {
+      els.vinResult.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+    } finally {
+      els.vinSubmitBtn.disabled = false;
+      els.vinSubmitBtn.textContent = "Check VIN";
+    }
   });
 }
 
