@@ -150,7 +150,16 @@ jobs:
               fi
             done
           fi
-          gh release create "${GITHUB_REF_NAME}" release-assets/* \
-            --title "NavigationUpdater ${GITHUB_REF_NAME}" \
-            --generate-notes \
-            ${EXTRA_FLAGS}
+          TAG_NOTES="$(git tag -l --format='%(contents)' "${GITHUB_REF_NAME}")"
+          if [[ -n "${TAG_NOTES}" ]]; then
+            gh release create "${GITHUB_REF_NAME}" release-assets/* \
+              --title "NavigationUpdater ${GITHUB_REF_NAME}" \
+              --notes "${TAG_NOTES}" \
+              --generate-notes \
+              ${EXTRA_FLAGS}
+          else
+            gh release create "${GITHUB_REF_NAME}" release-assets/* \
+              --title "NavigationUpdater ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              ${EXTRA_FLAGS}
+          fi
