@@ -4,6 +4,8 @@ Pure Python cross-platform client (**Desktop App**, **Docker**, and **Web UI**) 
 
 No official Windows/macOS desktop app, no Wine, no Qt/GTK on Linux, and no external CLI binaries required.
 
+![NavigationUpdater UI](assets/screenshot.png)
+
 ---
 
 ## Features
