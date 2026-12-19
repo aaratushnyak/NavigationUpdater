@@ -12,3 +12,7 @@ services:
     environment:
       - DOWNLOAD_CONCURRENCY=4
     restart: unless-stopped
+    ulimits:
+      nofile:
+        soft: 2000
+        hard: 2000
