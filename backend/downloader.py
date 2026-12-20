@@ -8,6 +8,7 @@ from collections.abc import Callable
 import io
 from pathlib import Path
 import struct
+from typing import BinaryIO
 import zipfile
 import zlib
 
@@ -29,13 +30,16 @@ class DownloadCancelledError(Exception):
 
 
 class JoinedSplitFile(io.RawIOBase):
-    """Read-only seekable virtual file joining split zip parts without extra disk space."""
+    """Read-only seekable virtual file joining split zip parts without extra disk space.
+
+    Opens at most one underlying part file at a time so archives with thousands of
+    split parts never hit OS open-file descriptor limits (`EMFILE` / `ulimit -n`).
+    """
 
     def __init__(self, part_paths: list[Path]) -> None:
         super().__init__()
-        self._paths = part_paths
-        self._handles = [open(p, "rb") for p in part_paths]
-        self._sizes = [p.stat().st_size for p in part_paths]
+        self._paths = list(part_paths)
+        self._sizes = [p.stat().st_size for p in self._paths]
         self._offsets: list[int] = []
         total = 0
         for sz in self._sizes:
@@ -43,6 +47,24 @@ class JoinedSplitFile(io.RawIOBase):
             total += sz
         self._total_size = total
         self._pos = 0
+        self._current_idx: int | None = None
+        self._current_handle: BinaryIO | None = None
+
+    def _close_current(self) -> None:
+        if self._current_handle is not None:
+            try:
+                self._current_handle.close()
+            except OSError:
+                pass
+            self._current_handle = None
+            self._current_idx = None
+
+    def _get_handle(self, idx: int) -> BinaryIO:
+        if self._current_idx != idx or self._current_handle is None:
+            self._close_current()
+            self._current_handle = open(self._paths[idx], "rb")
+            self._current_idx = idx
+        return self._current_handle
 
     def readable(self) -> bool:
         return True
@@ -51,9 +73,11 @@ class JoinedSplitFile(io.RawIOBase):
         return True
 
     def tell(self) -> int:
+        self._checkClosed()
         return self._pos
 
     def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        self._checkClosed()
         if whence == io.SEEK_SET:
             target = offset
         elif whence == io.SEEK_CUR:
@@ -69,6 +93,7 @@ class JoinedSplitFile(io.RawIOBase):
         return self._pos
 
     def read(self, size: int = -1) -> bytes:
+        self._checkClosed()
         if self._pos >= self._total_size or size == 0:
             return b""
         remaining = (self._total_size - self._pos) if size < 0 else min(size, self._total_size - self._pos)
@@ -81,7 +106,7 @@ class JoinedSplitFile(io.RawIOBase):
             if part_avail <= 0:
                 break
             to_read = min(remaining, part_avail)
-            handle = self._handles[idx]
+            handle = self._get_handle(idx)
             handle.seek(part_offset)
             data = handle.read(to_read)
             if not data:
@@ -93,11 +118,7 @@ class JoinedSplitFile(io.RawIOBase):
         return b"".join(chunks)
 
     def close(self) -> None:
-        for handle in self._handles:
-            try:
-                handle.close()
-            except OSError:
-                pass
+        self._close_current()
         super().close()
 
 
