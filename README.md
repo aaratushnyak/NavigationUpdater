@@ -52,6 +52,20 @@ The desktop app saves updates to `~/Downloads/NavigationUpdater` by default:
 
 ### Option 2: Docker (Recommended for Linux / NAS / Home Server)
 
+**Pre-built multi-arch image (`linux/amd64`, `linux/arm64`) from GHCR (no git clone required):**
+
+```bash
+docker run -d \
+  --name navigation-updater-webui \
+  -p 8080:8080 \
+  -v ./downloads:/downloads \
+  -e DOWNLOAD_CONCURRENCY=4 \
+  --restart unless-stopped \
+  ghcr.io/aaratushnyak/navigationupdater:latest
+```
+
+**Or build locally with Docker Compose:**
+
 ```bash
 git clone git@github.com:aaratushnyak/NavigationUpdater.git
 cd NavigationUpdater
