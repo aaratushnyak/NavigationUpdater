@@ -27,7 +27,7 @@ The official Hyundai/Kia/Genesis *Navigation Updater* desktop application is onl
    - **Authentication:** `POST /api/v3/car/list` and `GET /api/v3/car/download/{code}` require a `Basic` `Authorization` header containing the current `YYYYMMDDHHMMSS` timestamp encrypted with **AES-256-CBC (PKCS7)** and Base64-encoded.
    - **GeoIP & Regions:** `GET /api/v3/region/status/KR` detects the country code; EU/EEA and non-EEA European countries (e.g., `CH`, `GB`, `UA`) are mapped to `EU` (`apieu.map-care.com`).
    - **Session & Manifest:** `GET /api/v3/guid/{region}` returns a session GUID used to query `/car/list` (brand codes: `HM` = Hyundai, `KM` = Kia, `GN` = Genesis), and `/car/download/{downloadCode}` returns the CDN base URL, file list, sizes, split-zip naming pattern, and CRC32 checksums.
-   - **Split-Zip Streaming & Verification:** Multi-part archives (`PK\x07\x08` `.z01`..`.zip` and legacy `001`.. schemes) are streamed through `JoinedSplitFile` directly into decompression (`Deflate` / `Store` / `ZIP64`) without duplicating files on disk, verified against `CRC32`, and accompanied by the `.ver` manifest expected by the car head unit.
+   - **Split-Zip Streaming & Verification:** Multi-part archives (`PK\x07\x08` `.z01`..`.zip` and legacy `001`.. schemes) are streamed through `JoinedSplitFile` directly into decompression (`Deflate` / `Store` / `ZIP64`) without duplicating files on disk — opening at most one part handle at a time (`O(1)` open file descriptors, so 1,000+ part images never hit OS `ulimit -n` / `EMFILE` limits) — verified against `CRC32`, and accompanied by the `.ver` manifest expected by the car head unit.
 
 ---
 
