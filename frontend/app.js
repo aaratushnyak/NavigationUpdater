@@ -607,7 +607,7 @@ if (els.vinBtn && els.vinModal && els.vinCloseBtn && els.vinForm) {
             ${
               m.download_url
                 ? `<button type="button" class="btn btn-small btn-accent vin-dl-btn" data-model="${escapeHtml(m.model)}" data-url="${escapeHtml(m.download_url)}">Download</button>`
-                : ""
+                : `<button type="button" class="btn btn-small vin-select-btn" data-query="${escapeHtml(m.version || m.name || m.model || "")}">Find in List</button>`
             }
           </div>
         `
@@ -630,6 +630,26 @@ if (els.vinBtn && els.vinModal && els.vinCloseBtn && els.vinForm) {
             source: "display_audio",
             version: null,
           });
+        });
+      });
+
+      els.vinResult.querySelectorAll(".vin-select-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const query = btn.getAttribute("data-query") || "";
+          els.vinModal.classList.add("hidden");
+          els.modelSearch.value = query;
+          if (state.source !== "navigation") {
+            state.source = "navigation";
+            els.sourceBtns.forEach((b) =>
+              b.classList.toggle("active", b.getAttribute("data-source") === "navigation")
+            );
+            if (els.displayAudioBanner) {
+              els.displayAudioBanner.classList.add("hidden");
+            }
+            await loadModels();
+          } else {
+            renderModels();
+          }
         });
       });
     } catch (err) {

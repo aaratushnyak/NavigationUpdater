@@ -1,5 +1,6 @@
 """Unit tests for Display Audio (latInfo + Mobis zip) support."""
 
+import asyncio
 import io
 from pathlib import Path
 import zipfile
@@ -8,7 +9,14 @@ import httpx
 import pytest
 
 from backend import display_audio
-from backend.display_audio import _safe_extract_zip, fetch_display_audio_models, search_by_vin
+from backend.display_audio import (
+    DisplayAudioModel,
+    _safe_extract_zip,
+    download_display_audio,
+    fetch_display_audio_models,
+    infer_generation,
+    search_by_vin,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -288,3 +296,175 @@ async def test_fetch_display_audio_models_403_no_legacy_notice_returns_empty() -
         region, models = await fetch_display_audio_models("hyundai", "IN", http_client=http)
         assert region == "IN"
         assert models == []
+
+
+def test_infer_generation_covers_extended_platforms() -> None:
+    assert infer_generation(pfm_code="PFM22") == "ccIC"
+    assert infer_generation(platform_code="25") == "ccIC27"
+    assert infer_generation(version="RG3.EUR.ccIC2.001.012.260901") == "ccIC27"
+    assert infer_generation(pfm_code="PFM36") == "Pleos Connect"
+    assert infer_generation(platform_code="37") == "Pleos Connect"
+    assert infer_generation(pfm_code="PFM15") == "Premium Gen6"
+    assert infer_generation(platform_code="16") == "Premium Gen5"
+    assert infer_generation(platform_code="12") == "Gen5"
+    assert infer_generation(platform_code="20") == "Gen5W"
+    assert infer_generation(pfm_code="PFM10") == "Harman DIS2"
+    assert infer_generation(platform_code="5") == "Gen3"
+    assert infer_generation(platform_code="6") == "Premium Gen1"
+    assert infer_generation(platform_code="2") == "Gen1 / Gen2"
+
+
+def test_display_audio_model_matches_sw_version() -> None:
+    model = DisplayAudioModel(
+        model="TUCSON_NX4",
+        name="TUCSON",
+        version="NX4.AUS.D2V.003.001.221205",
+        versions=["NX4.AUS.D2V.003.001.221205"],
+        platform="Display Audio",
+        dvs="Gen2V",
+        brand="hyundai",
+        region="AU",
+        download_url="https://mobis-sw.haecdn.com/d2v_aus_2301sw_wirelesspp/NX4.zip",
+    )
+    assert model.matches_sw_version("NX4.AUS.D2V.003.001.221205") is True
+    assert model.matches_sw_version("nx4.aus.d2v.001.001.210601") is True
+    assert model.matches_sw_version("NX4.AUS.D2V") is True
+    assert model.matches_sw_version("CN7.USA.D2V.003.001.221205") is False
+
+
+@pytest.mark.anyio
+async def test_search_by_vin_unsupported_region_and_korean_error_normalization() -> None:
+    def fail_if_called(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f"Should not call portal for unsupported region: {request.url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(fail_if_called)) as http:
+        res = await search_by_vin(
+            brand="hyundai",
+            region="NZ",
+            vin="TMAH3813ALJ000001",
+            http_client=http,
+        )
+        assert res["found"] is False
+        assert res["status"] == 4104
+        assert "not supported for region NZ" in str(res["message"])
+
+    def korean_not_found(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "status": 4413,
+                "message": "입력하신 정보에 맞는 차량을 찾을 수 없습니다.<br/>확인 후 다시 입력해 주세요.",
+                "data": None,
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(korean_not_found)) as http:
+        res_eu = await search_by_vin(
+            brand="hyundai",
+            region="EU",
+            vin="TMAH3813ALJ000001",
+            http_client=http,
+        )
+        assert res_eu["found"] is False
+        assert res_eu["status"] == 4413
+        assert res_eu["message"] == "No vehicle matching this VIN was found for this brand/region."
+
+
+@pytest.mark.anyio
+async def test_fetch_display_audio_localized_legacy_title() -> None:
+    notice_html = '<a href="/RU/RU/updateNoticeView/xyz123">Обновление ПО Дисплей Аудио</a>'
+    popup_html = """
+    <table>
+      <tr><th>Vehicle</th><th>Model</th><th>Version</th><th>Download</th></tr>
+      <tr><td>SOLARIS</td><td>2021 SOLARIS</td><td>HCR.RUS.D2V.001.001.220101</td>
+          <td><a href="https://mobis-sw.haecdn.com/d2v_rus/HCR.zip">Download</a></td></tr>
+    </table>
+    """
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/s3/static/latInfo/HM/RU/EN.json"):
+            return httpx.Response(403)
+        if request.url.path.endswith("/RU/RU/updateNoticeList"):
+            return httpx.Response(200, text=notice_html)
+        if request.url.path.endswith("/RU/RU/updateNoticePopup2/xyz123"):
+            return httpx.Response(200, text=popup_html)
+        raise AssertionError(f"Unexpected request: {request.url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        region, models = await fetch_display_audio_models("hyundai", "RU", http_client=http)
+        assert region == "RU"
+        assert len(models) == 1
+        assert models[0].download_url.endswith("/HCR.zip")
+
+
+@pytest.mark.anyio
+async def test_download_display_audio_retries_and_resumes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload_bytes = b"A" * 80000
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.writestr("fw/update.bin", payload_bytes)
+    zip_bytes = buf.getvalue()
+    split_at = 65536
+
+    attempts = 0
+    seen_ranges: list[str | None] = []
+
+    class FlakyStream(httpx.AsyncByteStream):
+        def __init__(self, chunk: bytes, fail_after: bool) -> None:
+            self._chunk = chunk
+            self._fail_after = fail_after
+
+        async def __aiter__(self):
+            yield self._chunk
+            if self._fail_after:
+                raise httpx.ReadError("simulated network drop")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        rng = request.headers.get("Range")
+        seen_ranges.append(rng)
+        if attempts == 1:
+            return httpx.Response(
+                200,
+                headers={"Content-Length": str(len(zip_bytes))},
+                stream=FlakyStream(zip_bytes[:split_at], fail_after=True),
+            )
+        assert rng == f"bytes={split_at}-"
+        rem = zip_bytes[split_at:]
+        return httpx.Response(
+            206,
+            headers={"Content-Length": str(len(rem))},
+            stream=FlakyStream(rem, fail_after=False),
+        )
+
+    real_async_client = httpx.AsyncClient
+
+    def patched_client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_async_client(*args, **kwargs)
+
+    async def no_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(display_audio.httpx, "AsyncClient", patched_client)
+    monkeypatch.setattr(display_audio.asyncio, "sleep", no_sleep)
+
+    logs: list[str] = []
+    progresses: list[float] = []
+    await download_display_audio(
+        url="https://mobis-sw.haecdn.com/d2v_test/TEST.zip",
+        model_name="Test Car",
+        output_dir=tmp_path / "out",
+        log_cb=logs.append,
+        progress_cb=progresses.append,
+        cancel_event=asyncio.Event(),
+    )
+
+    assert attempts == 2
+    assert seen_ranges == [None, f"bytes={split_at}-"]
+    assert (tmp_path / "out" / "fw" / "update.bin").read_bytes() == payload_bytes
+    assert progresses[-1] == 100.0
+    assert any("Retry 1/3" in line for line in logs)

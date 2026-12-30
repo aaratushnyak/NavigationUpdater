@@ -33,17 +33,24 @@ LEGACY_NOTICE_LANGS: dict[str, str] = {
     "ME": "EN",
     "IN": "E1",
     "BR": "EN",
+    "MX": "ES",
     "ID": "E1",
+    "SG": "E1",
     "JP": "JA",
     "RU": "RU",
     "TR": "TR",
 }
 
+VIN_SUPPORTED_REGIONS: frozenset[str] = frozenset({"US", "CA", "EU", "KR", "AU"})
+
 _NOTICE_LINK_RE = re.compile(
     r'<a[^>]+href=["\']([^"\']*updateNoticeView/([^"\'/?#]+))["\'][^>]*>(.*?)</a>',
     re.S | re.I,
 )
-_DISPLAY_AUDIO_TITLE_RE = re.compile(r"display\s*audio", re.I)
+_DISPLAY_AUDIO_TITLE_RE = re.compile(
+    r"display\s*audio|дисплей\s*аудио|디스플레이\s*오디오|ディスプレイ\s*オーディオ|ekranlı\s*ses|áudio\s*display",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,23 @@ class DisplayAudioModel:
     platform_image_url: str = ""
     years: str = ""
     generation: str = ""
+
+    def matches_sw_version(self, sw_ver: str) -> bool:
+        """Return True if `sw_ver` matches this Display Audio model's version or prefix."""
+        needle = sw_ver.strip().upper()
+        if not needle:
+            return False
+        candidates = self.versions or ([self.version] if self.version else [])
+        for ver in candidates:
+            v_upper = ver.upper()
+            if needle == v_upper or needle in v_upper:
+                return True
+            parts = v_upper.split(".")
+            if len(parts) >= 3:
+                prefix = ".".join(parts[:3]) + "."
+                if needle.startswith(prefix):
+                    return True
+        return False
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -148,17 +172,35 @@ def infer_generation(
         return "ccNC Lite"
     if "CCNC" in ver_upper or pfm == "PFM23" or pcode == "23":
         return "ccNC"
+    if "CCIC2" in ver_upper or pfm == "PFM25" or pcode == "25":
+        return "ccIC27"
+    if "CCIC" in ver_upper or pfm == "PFM22" or pcode == "22":
+        return "ccIC"
+    if pfm in ("PFM36", "PFM37") or pcode in ("36", "37"):
+        return "Pleos Connect"
     if pfm in ("PFM00", "PFM01") or "D2V" in ver_upper or "DAUDIO" in ver_upper:
         return "Display Audio"
+    if pfm == "PFM15" or pcode == "15":
+        return "Premium Gen6"
     if pfm == "PFM19" or pcode == "19":
         return "Gen6"
-    if pfm in ("PFM13", "PFM14") or "S5W" in ver_upper or pcode in ("13", "14"):
+    if pfm == "PFM16" or pcode == "16":
+        return "Premium Gen5"
+    if pfm in ("PFM13", "PFM14", "PFM20") or "S5W" in ver_upper or pcode in ("13", "14", "20"):
         return "Gen5W"
+    if pfm == "PFM12" or pcode == "12":
+        return "Gen5"
     if pfm in ("PFM09", "PFM11") or pcode in ("9", "11"):
         return "Compact Gen5"
+    if pfm == "PFM10" or pcode == "10":
+        return "Harman DIS2"
     if pfm in ("PFM07", "PFM08") or pcode in ("7", "8"):
         return "Gen4 / Gen5"
-    if pfm in ("PFM03", "PFM04") or pcode in ("3", "4"):
+    if pfm == "PFM06" or pcode == "6":
+        return "Premium Gen1"
+    if pfm == "PFM05" or pcode == "5":
+        return "Gen3"
+    if pfm in ("PFM02", "PFM03", "PFM04") or pcode in ("2", "3", "4"):
         return "Gen1 / Gen2"
     if default_platform:
         return default_platform
@@ -653,29 +695,44 @@ async def download_display_audio(
         headers={"User-Agent": WEB_USER_AGENT},
         follow_redirects=True,
     ) as client:
-        headers = {"Range": f"bytes={existing}-"} if existing > 0 else {}
-        async with client.stream("GET", url, headers=headers) as resp:
-            if resp.status_code == 416 and existing > 0:
-                partial.replace(zip_path)
-            else:
-                resp.raise_for_status()
-                total = int(resp.headers.get("Content-Length", "0"))
-                if resp.status_code == 206 and existing > 0:
-                    total += existing
-                    mode = "ab"
-                else:
-                    existing = 0
-                    mode = "wb"
+        for attempt in range(1, 4):
+            if cancel_event.is_set():
+                raise DownloadCancelledError()
+            try:
+                existing = partial.stat().st_size if partial.exists() else 0
+                headers = {"Range": f"bytes={existing}-"} if existing > 0 else {}
+                async with client.stream("GET", url, headers=headers) as resp:
+                    if resp.status_code == 416 and existing > 0:
+                        partial.replace(zip_path)
+                        break
+                    resp.raise_for_status()
+                    total = int(resp.headers.get("Content-Length", "0"))
+                    if resp.status_code == 206 and existing > 0:
+                        total += existing
+                        mode = "ab"
+                    else:
+                        existing = 0
+                        mode = "wb"
 
-                with open(partial, mode) as fh:
-                    async for chunk in resp.aiter_bytes(chunk_size=65536):
-                        if cancel_event.is_set():
-                            raise DownloadCancelledError()
-                        fh.write(chunk)
-                        existing += len(chunk)
-                        if total > 0:
-                            progress_cb(min(95.0, existing * 95.0 / total))
+                    with open(partial, mode) as fh:
+                        async for chunk in resp.aiter_bytes(chunk_size=65536):
+                            if cancel_event.is_set():
+                                raise DownloadCancelledError()
+                            fh.write(chunk)
+                            existing += len(chunk)
+                            if total > 0:
+                                progress_cb(min(95.0, existing * 95.0 / total))
                 partial.replace(zip_path)
+                break
+            except DownloadCancelledError:
+                raise
+            except Exception as exc:
+                if attempt == 3:
+                    raise RuntimeError(
+                        f"Failed downloading {archive_name}: {exc}"
+                    ) from exc
+                log_cb(f"Retry {attempt}/3 for {archive_name}: {exc}")
+                await asyncio.sleep(1.5 * attempt)
 
     log_cb(f"Extracting {archive_name} to {output_dir}...")
     extracted = await asyncio.to_thread(_safe_extract_zip, zip_path, output_dir)
@@ -704,6 +761,18 @@ async def search_by_vin(
     async with HmgClient(http_client=http_client, timeout=timeout) as hmg:
         resolved_region = await hmg.resolve_region(region)
 
+    if resolved_region not in VIN_SUPPORTED_REGIONS:
+        supported_list = ", ".join(sorted(VIN_SUPPORTED_REGIONS))
+        return {
+            "found": False,
+            "vin": cleaned_vin,
+            "brand": normalized_brand,
+            "region": resolved_region,
+            "status": 4104,
+            "message": f"Official VIN lookup is not supported for region {resolved_region} (supported: {supported_list}).",
+            "models": [],
+        }
+
     portal = PORTAL_HOSTS[normalized_brand]
     brand_code = BRAND_CODES[normalized_brand]
     lang = "KO" if resolved_region == "KR" else "EN"
@@ -731,8 +800,10 @@ async def search_by_vin(
 
     status = int(payload.get("status", 0) or 0)
     data = payload.get("data")
-    raw_msg = re.sub(r"<[^>]+>", " ", str(payload.get("message", ""))).strip()
+    raw_msg = " ".join(re.sub(r"<[^>]+>", " ", str(payload.get("message", ""))).split())
     if status != 200 or not data:
+        if resolved_region != "KR" and (status == 4413 or re.search(r"[\uac00-\ud7a3]", raw_msg)):
+            raw_msg = "No vehicle matching this VIN was found for this brand/region."
         return {
             "found": False,
             "vin": cleaned_vin,

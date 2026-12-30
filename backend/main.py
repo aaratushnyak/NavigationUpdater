@@ -43,7 +43,7 @@ FRONTEND_DIR = _resolve_frontend_dir()
 app = FastAPI(
     title="NavigationUpdater",
     description="Pure Python Web UI downloader for Hyundai, Kia, and Genesis infotainment updates.",
-    version="1.0.8",
+    version="1.0.9",
 )
 
 manager = DownloadManager()
@@ -202,8 +202,23 @@ async def match_model_by_sw_version(
     except (HmgApiError, httpx.HTTPError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    matched = [c.to_dict() for c in cars if c.matches_sw_version(sw_ver)]
+    matched: list[dict[str, object]] = [
+        {**c.to_dict(), "source": "navigation"} for c in cars if c.matches_sw_version(sw_ver)
+    ]
     resolved_region = cars[0].region if cars else region.upper()
+
+    try:
+        da_region, da_models = await fetch_display_audio_models(
+            brand=brand,
+            region=resolved_region,
+            timeout=settings.request_timeout_seconds,
+        )
+        if not cars:
+            resolved_region = da_region
+        matched.extend(m.to_dict() for m in da_models if m.matches_sw_version(sw_ver))
+    except Exception:
+        pass
+
     return {
         "brand": brand.lower(),
         "region": resolved_region,

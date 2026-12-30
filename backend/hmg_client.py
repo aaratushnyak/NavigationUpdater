@@ -35,13 +35,27 @@ SUPPORTED_REGIONS: tuple[dict[str, str], ...] = (
     {"code": "CA", "label": "Canada (CA)"},
     {"code": "KR", "label": "South Korea (KR)"},
     {"code": "AU", "label": "Australia (AU)"},
+    {"code": "NZ", "label": "New Zealand (NZ)"},
+    {"code": "ME", "label": "Middle East (ME)"},
     {"code": "BR", "label": "Brazil (BR)"},
+    {"code": "MX", "label": "Mexico (MX)"},
     {"code": "IN", "label": "India (IN)"},
     {"code": "ID", "label": "Indonesia (ID)"},
+    {"code": "SG", "label": "Singapore (SG)"},
     {"code": "JP", "label": "Japan (JP)"},
     {"code": "RU", "label": "Russia (RU)"},
     {"code": "TR", "label": "Turkey (TR)"},
 )
+
+# Language code required by `/api/v3/notice/{brand}/{region}/{lang}` when "EN" returns empty.
+NOTICE_LANGS: dict[str, str] = {
+    "IN": "E1",
+    "ID": "E1",
+    "SG": "E1",
+    "TR": "TR",
+    "JP": "JA",
+    "KR": "KO",
+}
 
 EUROPEAN_ISO_CODES: frozenset[str] = frozenset(
     {
@@ -418,7 +432,7 @@ class HmgClient:
         )
 
     async def get_notices(
-        self, brand: str, region: str = "AUTO", lang: str = "EN"
+        self, brand: str, region: str = "AUTO", lang: str | None = None
     ) -> list[NoticeItem]:
         normalized_brand = brand.lower().strip()
         if normalized_brand not in BRAND_CODES:
@@ -426,7 +440,10 @@ class HmgClient:
 
         brand_code = BRAND_CODES[normalized_brand]
         resolved_region = await self.resolve_region(region)
-        url = f"{base_url_for_region(resolved_region)}/notice/{brand_code}/{resolved_region}/{lang}"
+        resolved_lang = (
+            lang.upper().strip() if lang else NOTICE_LANGS.get(resolved_region, "EN")
+        )
+        url = f"{base_url_for_region(resolved_region)}/notice/{brand_code}/{resolved_region}/{resolved_lang}"
         data = await self._request_json("GET", url, auth=True)
         if not isinstance(data, list):
             return []

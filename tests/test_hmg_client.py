@@ -7,6 +7,8 @@ import httpx
 import pytest
 
 from backend.hmg_client import (
+    NOTICE_LANGS,
+    SUPPORTED_REGIONS,
     FileInfo,
     HmgClient,
     ZipNamingScheme,
@@ -161,3 +163,35 @@ async def test_hmg_client_get_cars_with_mock_transport() -> None:
         notices = await client.get_notices("hyundai", "EU")
         assert len(notices) == 1
         assert notices[0].title == "2026 November infotainment update"
+
+
+def test_supported_regions_include_nz_me_mx_sg() -> None:
+    codes = {r["code"] for r in SUPPORTED_REGIONS}
+    assert {"NZ", "ME", "MX", "SG"}.issubset(codes)
+
+
+@pytest.mark.anyio
+async def test_get_notices_uses_regional_language_codes() -> None:
+    seen_paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_paths.append(request.url.path)
+        return httpx.Response(
+            200,
+            json={
+                "respCode": "0000",
+                "respMsg": "success",
+                "data": [{"title": "Update", "pubDate": "2026-12-01", "noticeUrl": "", "noticeListUrl": ""}],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        client = HmgClient(http_client=http)
+        for region, expected_lang in NOTICE_LANGS.items():
+            notices = await client.get_notices("hyundai", region)
+            assert len(notices) == 1
+            assert seen_paths[-1].endswith(f"/notice/HM/{region}/{expected_lang}")
+
+        # Explicit lang overrides regional default
+        await client.get_notices("hyundai", "IN", lang="EN")
+        assert seen_paths[-1].endswith("/notice/HM/IN/EN")

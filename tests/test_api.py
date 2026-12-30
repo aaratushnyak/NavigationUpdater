@@ -96,3 +96,50 @@ def test_notices_endpoint(client: TestClient, monkeypatch: pytest.MonkeyPatch) -
     assert res.status_code == 200
     assert res.json()["count"] == 1
     assert res.json()["notices"][0]["title"] == "2026 November update"
+
+
+def test_match_models_includes_display_audio(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.display_audio import DisplayAudioModel
+
+    class FakeHmgClient:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+        async def get_cars(self, brand: str, region: str):
+            return []
+
+    async def fake_fetch_da(brand: str, region: str, **_kwargs):
+        return (
+            "AU",
+            [
+                DisplayAudioModel(
+                    model="TUCSON_NX4",
+                    name="TUCSON",
+                    version="NX4.AUS.D2V.003.001.221205",
+                    versions=["NX4.AUS.D2V.003.001.221205"],
+                    platform="Display Audio",
+                    dvs="Gen2V",
+                    brand=brand,
+                    region="AU",
+                    download_url="https://mobis-sw.haecdn.com/d2v_aus_2301sw_wirelesspp/NX4.zip",
+                )
+            ],
+        )
+
+    monkeypatch.setattr(main, "HmgClient", FakeHmgClient)
+    monkeypatch.setattr(main, "fetch_display_audio_models", fake_fetch_da)
+
+    res = client.get("/api/models/match?sw_ver=NX4.AUS.D2V.001.001.210601&brand=hyundai&region=AU")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["count"] == 1
+    assert body["models"][0]["source"] == "display_audio"
+    assert body["models"][0]["model"] == "TUCSON_NX4"

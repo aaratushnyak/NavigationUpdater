@@ -10,9 +10,9 @@ No official Windows/macOS desktop app, no Wine, no Qt/GTK on Linux, and no exter
 
 ## Features
 
-- **Navigation Updates:** Downloads official map & firmware packages from HMG's regional `map-care.com` API for **Hyundai**, **Kia**, and **Genesis** (including legacy Genesis models separated into the Genesis tab).
-- **Display Audio (No Nav • FAT32):** Supports public Display Audio packages from official portal `latInfo` JSONs (US, CA, KR) and legacy notice popups (AU) with automatic ZIP extraction.
-- **Vehicle & Head Unit Previews:** Shows model years, head unit generation (`ccNC`, `Gen6`, `Gen5W`, `Compact Gen5`, `Gen4 / Gen5`, `Gen1 / Gen2`, `Display Audio`), and clickable full-size car & head unit preview images.
+- **Navigation Updates:** Downloads official map & firmware packages from HMG's regional `map-care.com` API across 15 regions (`EU`, `US`, `CA`, `KR`, `AU`, `NZ`, `ME`, `BR`, `MX`, `IN`, `ID`, `SG`, `JP`, `RU`, `TR`) for **Hyundai**, **Kia**, and **Genesis** (including legacy Genesis models separated into the Genesis tab).
+- **Display Audio (No Nav • FAT32):** Supports public Display Audio packages from official portal `latInfo` JSONs (US, CA, KR) and legacy notice popups (AU) with automatic ZIP extraction and resumable retries.
+- **Vehicle & Head Unit Previews:** Shows model years, head unit generation (`ccNC`, `ccNC Lite`, `ccIC`, `ccIC27`, `Pleos Connect`, `Gen6`, `Gen5W`, `Compact Gen5`, `Gen4 / Gen5`, `Gen1 / Gen2`, `Display Audio`), and clickable full-size car & head unit preview images.
 - **Search by VIN & SW Version:** Match your car by 17-character VIN or by head unit software version (`swVerIdxs` patterns).
 - **Release Notes:** View official regional release announcements directly in the UI.
 
@@ -138,7 +138,7 @@ uv pip install -e ".[dev]"
 | `GET` | `/api/models?brand=hyundai&region=AUTO` | List available Navigation models, years, generation, and preview URLs |
 | `GET` | `/api/models/match?sw_ver=...` | Match Navigation models by head unit software version |
 | `GET` | `/api/display-audio/models?brand=hyundai&region=AUTO` | List public Display Audio (No Nav) models |
-| `GET` | `/api/vin/search?vin=...&brand=hyundai&region=AUTO` | Search Display Audio updates by 17-character VIN |
+| `GET` | `/api/search/vin?vin=...&brand=hyundai&region=AUTO` | Search updates by 17-character VIN (`US`, `CA`, `EU`, `KR`, `AU`) |
 | `GET` | `/api/notices?brand=hyundai&region=AUTO` | Fetch official release notes |
 | `GET` | `/api/desktop/events` | Keep-alive SSE stream for browser-mode auto-exit |
 | `GET` | `/api/downloads` | List active and completed download jobs |
