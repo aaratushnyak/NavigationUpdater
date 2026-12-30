@@ -799,6 +799,13 @@ select:focus {
 .notice-item a {
   color: #60a5fa;
   font-size: 0.83rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.notice-item a:hover {
+  text-decoration: underline;
 }
 
 .modal-card-wide {
@@ -940,12 +947,4 @@ select:focus {
   color: #fde68a;
   font-size: 0.78rem;
   line-height: 1.45;
-}
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.notice-item a:hover {
-  text-decoration: underline;
 }

@@ -84,7 +84,7 @@ docker compose down
 
 ### Option 3: From Source — Desktop App
 
-Requires Python 3.11+ (no Qt or GTK required on Linux):
+Requires Python 3.13+ (no Qt or GTK required on Linux):
 
 ```bash
 git clone git@github.com:aaratushnyak/NavigationUpdater.git
@@ -136,7 +136,7 @@ uv pip install -e ".[dev]"
 | `GET` | `/api/health` | Service health and `DOWNLOAD_DIR` status |
 | `GET` | `/api/meta` | Supported brands, regions, and defaults |
 | `GET` | `/api/models?brand=hyundai&region=AUTO` | List available Navigation models, years, generation, and preview URLs |
-| `GET` | `/api/models/match?sw_ver=...` | Match Navigation models by head unit software version |
+| `GET` | `/api/models/match?sw_ver=...` | Match Navigation and Display Audio models by head unit software version |
 | `GET` | `/api/display-audio/models?brand=hyundai&region=AUTO` | List public Display Audio (No Nav) models and regional resources |
 | `GET` | `/api/display-audio/resources?brand=hyundai&region=EU` | Get curated EU / regional Display Audio (`EUR.D2V`) service portals & community resources |
 | `GET` | `/api/search/vin?vin=...&brand=hyundai&region=AUTO` | Search updates by 17-character VIN (`US`, `CA`, `EU`, `KR`, `AU`) |
