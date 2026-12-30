@@ -14,6 +14,7 @@ from backend.display_audio import (
     _safe_extract_zip,
     download_display_audio,
     fetch_display_audio_models,
+    get_display_audio_resources,
     infer_generation,
     search_by_vin,
 )
@@ -468,3 +469,21 @@ async def test_download_display_audio_retries_and_resumes(
     assert (tmp_path / "out" / "fw" / "update.bin").read_bytes() == payload_bytes
     assert progresses[-1] == 100.0
     assert any("Retry 1/3" in line for line in logs)
+
+
+def test_get_display_audio_resources_filters_by_brand() -> None:
+    hm = get_display_audio_resources("hyundai", "EU")
+    assert hm["region"] == "EU"
+    assert "EUR.D2V" in str(hm["summary"])
+    hm_official_urls = {r["url"] for r in hm["official_portals"]}  # type: ignore[index]
+    assert "https://service.hyundai-motor.com" in hm_official_urls
+    assert "https://www.kia-hotline.com" not in hm_official_urls
+    assert any(r["url"] == "https://www.hyundaiboard.de" for r in hm["community_resources"])  # type: ignore[index]
+
+    km = get_display_audio_resources("kia", "EU")
+    km_official_urls = {r["url"] for r in km["official_portals"]}  # type: ignore[index]
+    assert "https://www.kia-hotline.com" in km_official_urls
+    assert "https://service.hyundai-motor.com" not in km_official_urls
+    assert any(r["url"] == "https://forum.kia-motors.pl" for r in km["community_resources"])  # type: ignore[index]
+
+    assert [r["code"] for r in hm["public_regions"]] == ["US", "CA", "AU", "KR"]  # type: ignore[index]

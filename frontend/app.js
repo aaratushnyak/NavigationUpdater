@@ -2,6 +2,7 @@ const state = {
   brand: "hyundai",
   source: "navigation",
   models: [],
+  displayAudioResources: null,
   selectedModel: "",
   selectedDownloadUrl: "",
   lastCompletedCount: 0,
@@ -34,6 +35,12 @@ const els = {
   tabBtns: document.querySelectorAll(".tab-btn"),
   sourceBtns: document.querySelectorAll(".source-btn"),
   displayAudioBanner: document.getElementById("display-audio-banner"),
+  daResourcesBtn: document.getElementById("da-resources-btn"),
+  daResourcesPanel: document.getElementById("da-resources-panel"),
+  daResourcesModal: document.getElementById("da-resources-modal"),
+  daResourcesCloseBtn: document.getElementById("da-resources-close-btn"),
+  daResourcesModalBody: document.getElementById("da-resources-modal-body"),
+  modelsTableWrap: document.getElementById("models-table-wrap"),
   filterForm: document.getElementById("filter-form"),
   regionSelect: document.getElementById("region-select"),
   loadModelsBtn: document.getElementById("load-models-btn"),
@@ -106,6 +113,8 @@ async function loadModels(event) {
   els.loadModelsBtn.disabled = true;
   els.loadModelsBtn.textContent = "Loading...";
   els.modelsError.classList.add("hidden");
+  if (els.modelsTableWrap) els.modelsTableWrap.classList.remove("hidden");
+  if (els.daResourcesPanel) els.daResourcesPanel.classList.add("hidden");
   els.modelsTbody.innerHTML =
     '<tr><td colspan="4" class="empty-cell">Fetching models from Hyundai servers...</td></tr>';
 
@@ -120,11 +129,14 @@ async function loadModels(event) {
       throw new Error(data.detail || "Failed to load models");
     }
     state.models = data.models || [];
+    state.displayAudioResources = state.source === "display_audio" ? (data.resources || null) : null;
     els.regionPill.textContent =
       region === "AUTO" ? `GeoIP → ${data.region}` : `Region: ${data.region}`;
     els.regionPill.className = "pill pill-ok";
     renderModels();
   } catch (err) {
+    if (els.modelsTableWrap) els.modelsTableWrap.classList.remove("hidden");
+    if (els.daResourcesPanel) els.daResourcesPanel.classList.add("hidden");
     els.modelsError.textContent = err.message;
     els.modelsError.classList.remove("hidden");
     els.modelsTbody.innerHTML =
@@ -155,8 +167,11 @@ if (els.imageModalCloseBtn && els.imageModal) {
     if (e.target === els.imageModal) closeImageModal();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !els.imageModal.classList.contains("hidden")) {
-      closeImageModal();
+    if (e.key === "Escape") {
+      if (!els.imageModal.classList.contains("hidden")) closeImageModal();
+      if (els.daResourcesModal && !els.daResourcesModal.classList.contains("hidden")) {
+        els.daResourcesModal.classList.add("hidden");
+      }
     }
   });
 }
@@ -223,6 +238,84 @@ function matchesSwIdx(model, query) {
   return model.sw_ver_idxs.some((pattern) => matchGlob(query, pattern));
 }
 
+function renderDisplayAudioResources(container, resources, { closeModal = false } = {}) {
+  if (!container || !resources) return;
+  const official = resources.official_portals || [];
+  const community = resources.community_resources || [];
+  const publicRegions = resources.public_regions || [];
+
+  const renderCards = (items, badgeClass) =>
+    items
+      .map(
+        (item) => `
+        <a class="da-res-card" href="${escapeHtml(item.url)}" target="_blank" rel="noreferrer">
+          <div class="da-res-card-head">
+            <span class="da-res-card-title">${escapeHtml(item.title)} ↗</span>
+            <span class="badge ${badgeClass}">${escapeHtml(item.badge)}</span>
+          </div>
+          <div class="da-res-card-desc">${escapeHtml(item.description)}</div>
+        </a>
+      `
+      )
+      .join("");
+
+  container.innerHTML = `
+    <p class="da-res-summary">${escapeHtml(resources.summary || "")}</p>
+    ${
+      official.length
+        ? `<div class="da-res-section">
+             <h3>Official European Service &amp; TSB Portals</h3>
+             <div class="da-res-grid">${renderCards(official, "badge-running")}</div>
+           </div>`
+        : ""
+    }
+    ${
+      community.length
+        ? `<div class="da-res-section">
+             <h3>European Communities &amp; EUR.D2V Guides</h3>
+             <div class="da-res-grid">${renderCards(community, "badge-queued")}</div>
+           </div>`
+        : ""
+    }
+    ${
+      publicRegions.length
+        ? `<div class="da-res-section">
+             <h3>Official Public Display Audio Catalogs (Direct Download in App)</h3>
+             <div class="da-res-regions">
+               ${publicRegions
+                 .map(
+                   (r) => `
+                   <button type="button" class="da-res-region-btn" data-switch-region="${escapeHtml(r.code)}">
+                     <strong>Switch to ${escapeHtml(r.label)} →</strong>
+                     <span>${escapeHtml(r.note)}</span>
+                   </button>
+                 `
+                 )
+                 .join("")}
+             </div>
+             ${
+               resources.cross_region_warning
+                 ? `<p class="da-res-warning"><strong>Cross-region caution:</strong> ${escapeHtml(resources.cross_region_warning)}</p>`
+                 : ""
+             }
+           </div>`
+        : ""
+    }
+  `;
+
+  container.querySelectorAll(".da-res-region-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetRegion = btn.getAttribute("data-switch-region");
+      if (!targetRegion) return;
+      if (closeModal && els.daResourcesModal) {
+        els.daResourcesModal.classList.add("hidden");
+      }
+      els.regionSelect.value = targetRegion;
+      loadModels();
+    });
+  });
+}
+
 function renderModels() {
   const rawQuery = els.modelSearch.value.trim();
   const query = rawQuery.toLowerCase();
@@ -239,6 +332,22 @@ function renderModels() {
   });
 
   els.modelsCount.textContent = `${filtered.length} models`;
+  const showResourcesInline =
+    state.source === "display_audio" &&
+    state.models.length === 0 &&
+    !rawQuery &&
+    Boolean(state.displayAudioResources);
+
+  if (showResourcesInline && els.daResourcesPanel && els.modelsTableWrap) {
+    els.modelsTableWrap.classList.add("hidden");
+    els.daResourcesPanel.classList.remove("hidden");
+    renderDisplayAudioResources(els.daResourcesPanel, state.displayAudioResources);
+    return;
+  }
+
+  if (els.modelsTableWrap) els.modelsTableWrap.classList.remove("hidden");
+  if (els.daResourcesPanel) els.daResourcesPanel.classList.add("hidden");
+
   if (!filtered.length) {
     const msg =
       state.source === "display_audio" && !rawQuery
@@ -559,6 +668,27 @@ async function openNoticesModal() {
   } catch (err) {
     els.noticesBody.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
   }
+}
+
+if (els.daResourcesBtn && els.daResourcesModal && els.daResourcesCloseBtn && els.daResourcesModalBody) {
+  els.daResourcesBtn.addEventListener("click", async () => {
+    els.daResourcesModal.classList.remove("hidden");
+    els.daResourcesModalBody.innerHTML = '<p class="muted">Loading Display Audio resources...</p>';
+    try {
+      const res = await fetch(
+        `/api/display-audio/resources?brand=${encodeURIComponent(state.brand)}&region=EU`
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Failed to load resources");
+      renderDisplayAudioResources(els.daResourcesModalBody, data, { closeModal: true });
+    } catch (err) {
+      els.daResourcesModalBody.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+    }
+  });
+  els.daResourcesCloseBtn.addEventListener("click", () => els.daResourcesModal.classList.add("hidden"));
+  els.daResourcesModal.addEventListener("click", (e) => {
+    if (e.target === els.daResourcesModal) els.daResourcesModal.classList.add("hidden");
+  });
 }
 
 if (els.noticesBtn && els.noticesModal && els.noticesCloseBtn) {

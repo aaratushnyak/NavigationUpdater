@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NavigationUpdater</title>
   <link rel="icon" type="image/png" href="/static/icon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=22" />
+  <link rel="stylesheet" href="/static/styles.css?v=23" />
 </head>
 <body>
   <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
@@ -52,6 +52,18 @@
         <button type="submit" id="vin-submit-btn" class="btn btn-primary">Check VIN</button>
       </form>
       <div id="vin-result" class="notices-list" style="margin-top: 0.9rem;"></div>
+    </div>
+  </div>
+
+  <div id="da-resources-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="da-resources-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="row-between">
+        <h2 id="da-resources-modal-title">Display Audio (EUR.D2V / Gen2V) Resources</h2>
+        <button type="button" id="da-resources-close-btn" class="btn btn-small">Close</button>
+      </div>
+      <div id="da-resources-modal-body">
+        <p class="muted">Loading resources...</p>
+      </div>
     </div>
   </div>
 
@@ -106,7 +118,12 @@
       </div>
 
       <div id="display-audio-banner" class="alert alert-info hidden">
-        <strong>No-Navigation Head Unit (Display Audio):</strong> Uses a <strong>FAT32</strong> USB drive (no <code>.ver</code> file). Public packages are published for <strong>US / CA / AU / KR</strong>.
+        <div class="display-audio-banner-inner">
+          <div>
+            <strong>No-Navigation Head Unit (Display Audio):</strong> Uses a <strong>FAT32</strong> USB drive (no <code>.ver</code> file). Public packages are published for <strong>US / CA / AU / KR</strong>.
+          </div>
+          <button type="button" id="da-resources-btn" class="btn btn-small">EU / D2V Resources</button>
+        </div>
       </div>
 
       <form id="filter-form" class="controls-row">
@@ -151,7 +168,7 @@
 
       <div id="models-error" class="alert alert-error hidden"></div>
 
-      <div class="table-wrap">
+      <div id="models-table-wrap" class="table-wrap">
         <table class="models-table">
           <thead>
             <tr>
@@ -168,6 +185,8 @@
           </tbody>
         </table>
       </div>
+
+      <div id="da-resources-panel" class="da-resources-panel hidden"></div>
     </section>
 
     <!-- Right Column: Download Form, Queue & Files -->
@@ -238,6 +257,6 @@
     </div>
   </main>
 
-  <script src="/static/app.js?v=24"></script>
+  <script src="/static/app.js?v=25"></script>
 </body>
 </html>

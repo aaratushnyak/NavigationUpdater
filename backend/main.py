@@ -20,6 +20,7 @@ from backend.display_audio import (
     extract_years,
     fetch_display_audio_models,
     fetch_vehicle_meta,
+    get_display_audio_resources,
     infer_generation,
     search_by_vin,
     strip_years_from_name,
@@ -247,7 +248,25 @@ async def list_display_audio_models(
         "region": resolved_region,
         "count": len(models),
         "models": [m.to_dict() for m in models],
+        "resources": get_display_audio_resources(brand=brand, region=resolved_region),
     }
+
+
+@app.get("/api/display-audio/resources")
+async def list_display_audio_resources(
+    brand: str = Query(default="hyundai"),
+    region: str = Query(default="EU"),
+) -> dict[str, object]:
+    try:
+        resolved_region = region.upper().strip()
+        if not resolved_region or resolved_region == "AUTO":
+            async with HmgClient(timeout=settings.request_timeout_seconds) as client:
+                resolved_region = await client.resolve_region(region)
+        return get_display_audio_resources(brand=brand, region=resolved_region)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (HmgApiError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/search/vin")

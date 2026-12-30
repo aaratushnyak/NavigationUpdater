@@ -54,6 +54,231 @@ _DISPLAY_AUDIO_TITLE_RE = re.compile(
 
 
 @dataclass(frozen=True)
+class DisplayAudioResource:
+    """Curated official service portal or community resource for Display Audio (D2V)."""
+
+    title: str
+    url: str
+    category: str  # "official" | "community"
+    badge: str
+    description: str
+    brands: tuple[str, ...] = ("hyundai", "kia", "genesis")
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "title": self.title,
+            "url": self.url,
+            "category": self.category,
+            "badge": self.badge,
+            "description": self.description,
+        }
+
+
+EU_DISPLAY_AUDIO_RESOURCES: tuple[DisplayAudioResource, ...] = (
+    # Official European dealer / TSB portals (EUR.D2V)
+    DisplayAudioResource(
+        title="Hyundai Europe GSW (Global Service Way)",
+        url="https://service.hyundai-motor.com",
+        category="official",
+        badge="Official EU • TSB",
+        description="Official Hyundai Europe dealer & independent-repairer portal with TSBs and EUR.D2V Display Audio updates by VIN (short-term paid EU access).",
+        brands=("hyundai",),
+    ),
+    DisplayAudioResource(
+        title="Kia Europe Hotline (KGIS)",
+        url="https://www.kia-hotline.com",
+        category="official",
+        badge="Official EU • TSB",
+        description="Official Kia Europe dealer & independent-repairer portal with TSBs and EUR.D2V / DA 2.0V firmware bulletins by VIN (short-term paid EU access).",
+        brands=("kia",),
+    ),
+    DisplayAudioResource(
+        title="Genesis Europe Service",
+        url="https://service.genesis.com",
+        category="official",
+        badge="Official EU • TSB",
+        description="Official Genesis Europe service portal for TSBs and factory workshop software bulletins.",
+        brands=("genesis",),
+    ),
+    DisplayAudioResource(
+        title="OEMDTC TSB Catalog",
+        url="https://oemdtc.com",
+        category="official",
+        badge="TSB Index",
+        description="Public archive of Display Audio Gen2V (D2V) Technical Service Bulletins, firmware build numbers, and CarPlay/Android Auto changelogs.",
+        brands=("hyundai", "kia", "genesis"),
+    ),
+    # European enthusiast communities & technical guides
+    DisplayAudioResource(
+        title="HyundaiBoard.de",
+        url="https://www.hyundaiboard.de",
+        category="community",
+        badge="DE • Forum",
+        description="Largest German Hyundai community with active EUR.D2V / Gen2V threads for i20, i30, Bayon, Kona, and Tucson.",
+        brands=("hyundai", "genesis"),
+    ),
+    DisplayAudioResource(
+        title="Kia-Motors.pl",
+        url="https://forum.kia-motors.pl",
+        category="community",
+        badge="PL • Forum",
+        description="Polish Kia community tracking EUR.D2V builds, FAT32 package layout, and updates for Ceed, XCeed, Stonic, Rio, Picanto, and Sportage.",
+        brands=("kia",),
+    ),
+    DisplayAudioResource(
+        title="CarWiki.de",
+        url="https://carwiki.de",
+        category="community",
+        badge="DE • Guide",
+        description="Step-by-step Display Audio Gen2V identification and USB update guides for European Hyundai and Kia models.",
+        brands=("hyundai", "kia"),
+    ),
+    DisplayAudioResource(
+        title="Kona-Forum.de",
+        url="https://www.kona-forum.de",
+        category="community",
+        badge="DE • Kona",
+        description="Dedicated Hyundai Kona community threads covering 8-inch Display Audio Gen2V wireless CarPlay/Android Auto fixes.",
+        brands=("hyundai",),
+    ),
+    DisplayAudioResource(
+        title="Tucson-Forum.de",
+        url="https://www.tucson-forum.de",
+        category="community",
+        badge="DE • Tucson",
+        description="Dedicated Hyundai Tucson community discussions on EUR.D2V software versions and dealer TSB updates.",
+        brands=("hyundai",),
+    ),
+    DisplayAudioResource(
+        title="Hyundai-Club.eu",
+        url="https://www.hyundai-club.eu",
+        category="community",
+        badge="IT/EU • Forum",
+        description="European Hyundai owners forum tracking EUR.D2V Display Audio versions and dealer update experiences.",
+        brands=("hyundai",),
+    ),
+    DisplayAudioResource(
+        title="KiaClub.it",
+        url="https://www.kiaclub.it",
+        category="community",
+        badge="IT • Forum",
+        description="Italian Kia owners community covering Display Audio Gen2V (D2V) firmware updates and compatibility.",
+        brands=("kia",),
+    ),
+    DisplayAudioResource(
+        title="Menaco Platform Guide",
+        url="https://menaco.co",
+        category="community",
+        badge="Reference",
+        description="Reference guide for identifying head unit generations (D2V vs Gen5 / Gen5W / ccNC) from the SW Ver. string.",
+        brands=("hyundai", "kia", "genesis"),
+    ),
+    DisplayAudioResource(
+        title="4PDA (D-Audio Gen2)",
+        url="https://4pda.to",
+        category="community",
+        badge="Tech • D2V",
+        description="In-depth technical thread on Hyundai Mobis D-Audio Gen2 / Gen2V firmware structure, changelogs, and engineering menus.",
+        brands=("hyundai", "kia"),
+    ),
+    DisplayAudioResource(
+        title="XDA Forums",
+        url="https://xdaforums.com",
+        category="community",
+        badge="Tech • Forum",
+        description="Technical discussions on Hyundai/Kia D2V head units, engineering mode, and variant coding.",
+        brands=("hyundai", "kia"),
+    ),
+    DisplayAudioResource(
+        title="Xakcop DAUDIO Research",
+        url="https://xakcop.com",
+        category="community",
+        badge="Architecture",
+        description="Technical documentation on Hyundai/Kia DAUDIO / DAUDIOPLUS_M firmware structure and OTA signing.",
+        brands=("hyundai", "kia"),
+    ),
+    DisplayAudioResource(
+        title="Reddit r/Hyundai",
+        url="https://www.reddit.com/r/Hyundai",
+        category="community",
+        badge="Community",
+        description="Owner discussions on EUR.D2V Display Audio updates, TSB numbers, and wireless projection fixes.",
+        brands=("hyundai",),
+    ),
+    DisplayAudioResource(
+        title="Reddit r/kia",
+        url="https://www.reddit.com/r/kia",
+        category="community",
+        badge="Community",
+        description="Owner discussions on Kia Display Audio Gen2V updates in Europe and worldwide.",
+        brands=("kia",),
+    ),
+    DisplayAudioResource(
+        title="Reddit r/GenesisMotors",
+        url="https://www.reddit.com/r/GenesisMotors",
+        category="community",
+        badge="Community",
+        description="Genesis owners community covering infotainment and audio software updates.",
+        brands=("genesis",),
+    ),
+)
+
+PUBLIC_DISPLAY_AUDIO_REGIONS: tuple[dict[str, str], ...] = (
+    {"code": "US", "label": "United States (US)", "note": "53 Hyundai / 41 Kia / 1 Genesis"},
+    {"code": "CA", "label": "Canada (CA)", "note": "19 Hyundai / 35 Kia"},
+    {"code": "AU", "label": "Australia (AU)", "note": "18 Hyundai / 31 Kia (Gen2V)"},
+    {"code": "KR", "label": "South Korea (KR)", "note": "2 Hyundai / 4 Kia (KOR.D2V)"},
+)
+
+
+def get_display_audio_resources(brand: str, region: str = "EU") -> dict[str, object]:
+    """Return curated EU/regional Display Audio resources filtered for the given brand."""
+    normalized_brand = brand.lower().strip()
+    if normalized_brand not in PORTAL_HOSTS:
+        raise ValueError(f"Unsupported brand: {brand}")
+
+    resolved_region = (region or "EU").upper().strip()
+    official = [
+        r.to_dict()
+        for r in EU_DISPLAY_AUDIO_RESOURCES
+        if r.category == "official" and normalized_brand in r.brands
+    ]
+    community = [
+        r.to_dict()
+        for r in EU_DISPLAY_AUDIO_RESOURCES
+        if r.category == "community" and normalized_brand in r.brands
+    ]
+
+    if resolved_region == "EU":
+        summary = (
+            "Hyundai Motor Group does not publish public consumer Display Audio (EUR.D2V / Gen2V) "
+            "downloads on update.*.com for Europe. Official EUR.D2V updates are distributed via "
+            "European dealer service portals (TSBs). Use the official service portals or verified "
+            "European community resources below."
+        )
+    else:
+        summary = (
+            f"No public Display Audio packages are published on update.*.com for region {resolved_region}. "
+            "Official public Display Audio catalogs are available for US, CA, AU, and KR, or check the "
+            "official service portals and European/global community guides below."
+        )
+
+    return {
+        "brand": normalized_brand,
+        "region": resolved_region,
+        "summary": summary,
+        "cross_region_warning": (
+            "Cross-region flashing (e.g., installing US/AU D2V packages onto a European EUR.D2V unit) "
+            "is entirely at your own risk and may affect DAB radio, FM frequency steps, languages, "
+            "or be rejected by the head unit."
+        ),
+        "public_regions": list(PUBLIC_DISPLAY_AUDIO_REGIONS),
+        "official_portals": official,
+        "community_resources": community,
+    }
+
+
+@dataclass(frozen=True)
 class DisplayAudioModel:
     """Normalized Display Audio (non-navigation) firmware entry."""
 

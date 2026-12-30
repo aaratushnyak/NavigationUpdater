@@ -143,3 +143,17 @@ def test_match_models_includes_display_audio(
     assert body["count"] == 1
     assert body["models"][0]["source"] == "display_audio"
     assert body["models"][0]["model"] == "TUCSON_NX4"
+
+
+def test_display_audio_resources_endpoint(client: TestClient) -> None:
+    res = client.get("/api/display-audio/resources?brand=kia&region=EU")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["brand"] == "kia"
+    assert body["region"] == "EU"
+    assert any("kia-hotline.com" in r["url"] for r in body["official_portals"])
+    assert any("kia-motors.pl" in r["url"] for r in body["community_resources"])
+    assert len(body["public_regions"]) == 4
+
+    bad = client.get("/api/display-audio/resources?brand=unknown&region=EU")
+    assert bad.status_code == 400
