@@ -1,10 +1,11 @@
-"""Display Audio (non-navigation) client and downloader via update.*.com latInfo + Mobis CDN."""
+"""Display Audio (non-navigation) client and downloader via update.*.com latInfo, legacy notice popups, and Mobis CDN."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 import time
@@ -24,6 +25,25 @@ PORTAL_HOSTS: dict[str, str] = {
 WEB_USER_AGENT = "Mozilla/5.0"
 _CACHE_TTL_SECONDS = 600.0
 _models_cache: dict[tuple[str, str], tuple[float, list[DisplayAudioModel]]] = {}
+
+# Language code used by legacy `/{REGION}/{LANG}/updateNoticeList` portals.
+LEGACY_NOTICE_LANGS: dict[str, str] = {
+    "AU": "EN",
+    "NZ": "EN",
+    "ME": "EN",
+    "IN": "E1",
+    "BR": "EN",
+    "ID": "E1",
+    "JP": "JA",
+    "RU": "RU",
+    "TR": "TR",
+}
+
+_NOTICE_LINK_RE = re.compile(
+    r'<a[^>]+href=["\']([^"\']*updateNoticeView/([^"\'/?#]+))["\'][^>]*>(.*?)</a>',
+    re.S | re.I,
+)
+_DISPLAY_AUDIO_TITLE_RE = re.compile(r"display\s*audio", re.I)
 
 
 @dataclass(frozen=True)
@@ -67,7 +87,9 @@ class DisplayAudioModel:
 
 def _slugify(name: str, mcd: object) -> str:
     slug = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
-    return f"{slug}_{mcd}" if mcd else slug
+    if slug and mcd:
+        return f"{slug}_{mcd}"
+    return slug or str(mcd or "model")
 
 
 @dataclass(frozen=True)
@@ -246,7 +268,11 @@ async def fetch_vehicle_images(
     return {mcd: (m.image_url, m.platform_image_url) for mcd, m in meta_map.items()}
 
 
-def _extract_candidate_paths(index_data: list[dict[str, object]]) -> list[str]:
+def _extract_candidate_paths(
+    index_data: list[dict[str, object]],
+    *,
+    include_all: bool = False,
+) -> list[str]:
     paths: list[str] = []
     seen: set[str] = set()
     for category in index_data:
@@ -255,6 +281,10 @@ def _extract_candidate_paths(index_data: list[dict[str, object]]) -> list[str]:
                 for gen in gen_rep.get("genList", []) or []:
                     file_nm = str(gen.get("fileNm") or "")
                     if not file_nm or file_nm in seen:
+                        continue
+                    if include_all:
+                        seen.add(file_nm)
+                        paths.append(file_nm)
                         continue
                     grps = gen.get("genGrp", []) or []
                     is_display_audio = any(
@@ -268,6 +298,192 @@ def _extract_candidate_paths(index_data: list[dict[str, object]]) -> list[str]:
     return paths
 
 
+class _PopupTableParser(HTMLParser):
+    """HTML table parser that tracks cell text, links, images, and rowspans."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._in_tr = False
+        self._in_cell = False
+        self.rows: list[list[dict[str, object]]] = []
+        self._cur_row: list[dict[str, object]] = []
+        self._cur_cell: dict[str, object] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        ad = dict(attrs)
+        if tag == "tr":
+            self._in_tr = True
+            self._cur_row = []
+        elif self._in_tr and tag in ("td", "th"):
+            self._in_cell = True
+            raw_rs = ad.get("rowspan") or "1"
+            try:
+                rowspan = max(1, int(raw_rs))
+            except ValueError:
+                rowspan = 1
+            self._cur_cell = {
+                "rowspan": rowspan,
+                "text": "",
+                "links": [],
+                "imgs": [],
+            }
+        elif self._in_cell and self._cur_cell is not None:
+            if tag == "a" and ad.get("href"):
+                self._cur_cell["links"].append(ad["href"])  # type: ignore[union-attr]
+            elif tag == "img" and ad.get("src"):
+                self._cur_cell["imgs"].append(ad["src"])  # type: ignore[union-attr]
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell and self._cur_cell is not None:
+            self._cur_cell["text"] = str(self._cur_cell["text"]) + data
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("td", "th") and self._in_cell and self._cur_cell is not None:
+            self._cur_cell["text"] = " ".join(str(self._cur_cell["text"]).split())
+            self._cur_row.append(self._cur_cell)
+            self._cur_cell = None
+            self._in_cell = False
+        elif tag == "tr" and self._in_tr:
+            if self._cur_row:
+                self.rows.append(self._cur_row)
+            self._cur_row = []
+            self._in_tr = False
+
+
+def _parse_legacy_popup_table(
+    html: str,
+    *,
+    portal: str,
+    brand: str,
+    region: str,
+) -> list[DisplayAudioModel]:
+    """Parse an `updateNoticePopup2` HTML table into `DisplayAudioModel` entries."""
+    parser = _PopupTableParser()
+    parser.feed(html)
+    if len(parser.rows) < 2:
+        return []
+
+    grid: list[list[dict[str, object]]] = []
+    pending: dict[int, tuple[int, dict[str, object]]] = {}
+    for row in parser.rows:
+        out_row: list[dict[str, object]] = []
+        col = 0
+        it = iter(row)
+        while True:
+            if col in pending:
+                rem, cell = pending[col]
+                out_row.append(cell)
+                if rem <= 1:
+                    del pending[col]
+                else:
+                    pending[col] = (rem - 1, cell)
+                col += 1
+                continue
+            try:
+                cell = next(it)
+            except StopIteration:
+                break
+            out_row.append(cell)
+            rs = int(cell["rowspan"])  # type: ignore[arg-type]
+            if rs > 1:
+                pending[col] = (rs - 1, cell)
+            col += 1
+        grid.append(out_row)
+
+    models: list[DisplayAudioModel] = []
+    seen_ids: set[str] = set()
+    for row in grid[1:]:
+        if len(row) < 4:
+            continue
+        links = [
+            str(u).strip()
+            for u in (row[3].get("links") or [])  # type: ignore[union-attr]
+            if isinstance(u, str) and str(u).strip().startswith("http")
+        ]
+        if not links:
+            continue
+
+        vehicle = str(row[0].get("text") or "").strip()
+        model_label = str(row[1].get("text") or "").strip()
+        version = str(row[2].get("text") or "").strip()
+        imgs = row[0].get("imgs") or []
+        image_url = _full_portal_url(portal, imgs[0]) if imgs else ""
+
+        raw_name = model_label or vehicle or "Display Audio"
+        clean_name = strip_years_from_name(raw_name)
+        years = extract_years(model_label, vehicle)
+        ver_prefix = version.split(".")[0] if version else ""
+        model_id = _slugify(clean_name, ver_prefix)
+        if model_id in seen_ids:
+            model_id = _slugify(raw_name, version)
+        seen_ids.add(model_id)
+
+        dvs = "Gen2V" if "D2V" in version.upper() else "Display Audio"
+        models.append(
+            DisplayAudioModel(
+                model=model_id,
+                name=clean_name,
+                version=version,
+                versions=[version] if version else [],
+                platform="Display Audio",
+                dvs=dvs,
+                brand=brand,
+                region=region,
+                download_url=links[0],
+                image_url=image_url,
+                platform_image_url="",
+                years=years,
+                generation=infer_generation(
+                    version=version,
+                    default_platform="Display Audio",
+                ),
+            )
+        )
+    return models
+
+
+async def _fetch_legacy_notice_models(
+    client: httpx.AsyncClient,
+    *,
+    portal: str,
+    brand: str,
+    region: str,
+) -> list[DisplayAudioModel]:
+    """Fetch Display Audio models from legacy portal `updateNoticeList` + `updateNoticePopup2`."""
+    lang = LEGACY_NOTICE_LANGS.get(region, "EN")
+    list_url = f"{portal}/{region}/{lang}/updateNoticeList"
+    resp = await client.get(list_url)
+    if resp.status_code != 200:
+        return []
+
+    notice_ids: list[str] = []
+    seen_notices: set[str] = set()
+    for _, notice_id, inner_html in _NOTICE_LINK_RE.findall(resp.text):
+        title = " ".join(re.sub(r"<[^>]+>", " ", inner_html).split())
+        if _DISPLAY_AUDIO_TITLE_RE.search(title) and notice_id not in seen_notices:
+            seen_notices.add(notice_id)
+            notice_ids.append(notice_id)
+
+    if not notice_ids:
+        return []
+
+    models: list[DisplayAudioModel] = []
+    for notice_id in notice_ids:
+        popup_url = f"{portal}/{region}/{lang}/updateNoticePopup2/{notice_id}"
+        pop_resp = await client.get(popup_url)
+        if pop_resp.status_code != 200:
+            continue
+        models.extend(
+            _parse_legacy_popup_table(
+                pop_resp.text,
+                portal=portal,
+                brand=brand,
+                region=region,
+            )
+        )
+    return models
+
+
 async def fetch_display_audio_models(
     brand: str,
     region: str = "AUTO",
@@ -275,7 +491,7 @@ async def fetch_display_audio_models(
     http_client: httpx.AsyncClient | None = None,
     timeout: float = 30.0,
 ) -> tuple[str, list[DisplayAudioModel]]:
-    """Fetch Display Audio (PFM00) models from the brand's static latInfo JSON."""
+    """Fetch Display Audio (non-navigation) models from latInfo JSON or legacy notice popups."""
     normalized_brand = brand.lower().strip()
     if normalized_brand not in PORTAL_HOSTS:
         raise ValueError(f"Unsupported brand: {brand}")
@@ -301,8 +517,18 @@ async def fetch_display_audio_models(
     )
     try:
         idx_resp = await client.get(index_url)
-        if idx_resp.status_code == 404:
-            return resolved_region, []
+        if idx_resp.status_code in (403, 404):
+            # Regions still on the legacy portal (e.g. AU) return 403/404 for static latInfo;
+            # check their legacy Display Audio notice popup2 table instead.
+            legacy_models = await _fetch_legacy_notice_models(
+                client,
+                portal=portal,
+                brand=normalized_brand,
+                region=resolved_region,
+            )
+            _models_cache[cache_key] = (time.monotonic(), legacy_models)
+            return resolved_region, legacy_models
+
         idx_resp.raise_for_status()
         index_data = idx_resp.json()
         if not isinstance(index_data, list):
@@ -312,6 +538,11 @@ async def fetch_display_audio_models(
         _meta_cache[cache_key] = (time.monotonic(), meta_by_mcd)
 
         detail_paths = _extract_candidate_paths(index_data)
+        if not detail_paths and resolved_region == "KR":
+            # In KR, Display Audio (KOR.D2V) direct zip links are nested inside PFM11/PFM14
+            # detail JSONs rather than tagged with PFM00/PFM01.
+            detail_paths = _extract_candidate_paths(index_data, include_all=True)
+
         if not detail_paths:
             _models_cache[cache_key] = (time.monotonic(), [])
             return resolved_region, []
@@ -337,14 +568,20 @@ async def fetch_display_audio_models(
                     mcd = str(sw.get("mcd", "")).strip()
                     meta = meta_by_mcd.get(mcd)
                     platform_str = str(sw.get("pfmNm") or "Display Audio")
+                    raw_dvs = str(sw.get("dvs") or "").strip()
+                    if "D2V" in version.upper() and raw_dvs.upper() in ("", "KOR", "KR", "AUS", "AU"):
+                        raw_dvs = "Gen2V"
+                    slug_source = gen_nm
+                    if version and not re.search(r"[A-Za-z]", slug_source):
+                        slug_source = f"{version.split('.')[0]}_{slug_source}"
                     found.append(
                         DisplayAudioModel(
-                            model=_slugify(gen_nm, sw.get("mcd", "")),
+                            model=_slugify(slug_source, sw.get("mcd", "")),
                             name=strip_years_from_name(gen_nm) if gen_nm else "Display Audio",
                             version=version,
                             versions=sw_vers,
                             platform=platform_str,
-                            dvs=str(sw.get("dvs") or ""),
+                            dvs=raw_dvs,
                             brand=normalized_brand,
                             region=resolved_region,
                             download_url=http_urls[0],

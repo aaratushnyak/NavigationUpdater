@@ -242,7 +242,7 @@ function renderModels() {
   if (!filtered.length) {
     const msg =
       state.source === "display_audio" && !rawQuery
-        ? "No public Display Audio packages published for this brand/region (try US or CA)."
+        ? "No public Display Audio packages published for this brand/region (try US, CA, AU, or KR)."
         : "No matching models found.";
     els.modelsTbody.innerHTML =
       `<tr><td colspan="4" class="empty-cell">${msg}</td></tr>`;

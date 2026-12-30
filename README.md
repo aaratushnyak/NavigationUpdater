@@ -11,7 +11,7 @@ No official Windows/macOS desktop app, no Wine, no Qt/GTK on Linux, and no exter
 ## Features
 
 - **Navigation Updates:** Downloads official map & firmware packages from HMG's regional `map-care.com` API for **Hyundai**, **Kia**, and **Genesis** (including legacy Genesis models separated into the Genesis tab).
-- **Display Audio (No Nav • FAT32):** Supports public Display Audio packages from official portal `latInfo` JSONs (currently published for US/CA) with automatic ZIP extraction.
+- **Display Audio (No Nav • FAT32):** Supports public Display Audio packages from official portal `latInfo` JSONs (US, CA, KR) and legacy notice popups (AU) with automatic ZIP extraction.
 - **Vehicle & Head Unit Previews:** Shows model years, head unit generation (`ccNC`, `Gen6`, `Gen5W`, `Compact Gen5`, `Gen4 / Gen5`, `Gen1 / Gen2`, `Display Audio`), and clickable full-size car & head unit preview images.
 - **Search by VIN & SW Version:** Match your car by 17-character VIN or by head unit software version (`swVerIdxs` patterns).
 - **Release Notes:** View official regional release announcements directly in the UI.
