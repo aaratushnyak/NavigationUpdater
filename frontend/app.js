@@ -38,6 +38,7 @@ const els = {
   daResourcesBtn: document.getElementById("da-resources-btn"),
   daResourcesPanel: document.getElementById("da-resources-panel"),
   daResourcesModal: document.getElementById("da-resources-modal"),
+  daResourcesModalTitle: document.getElementById("da-resources-modal-title"),
   daResourcesCloseBtn: document.getElementById("da-resources-close-btn"),
   daResourcesModalBody: document.getElementById("da-resources-modal-body"),
   modelsTableWrap: document.getElementById("models-table-wrap"),
@@ -259,12 +260,13 @@ function renderDisplayAudioResources(container, resources, { closeModal = false 
       )
       .join("");
 
+  const regLabel = escapeHtml(resources.region || "Regional");
   container.innerHTML = `
     <p class="da-res-summary">${escapeHtml(resources.summary || "")}</p>
     ${
       official.length
         ? `<div class="da-res-section">
-             <h3>Official European Service &amp; TSB Portals</h3>
+             <h3>Official Portals &amp; Service / TSB Resources (${regLabel})</h3>
              <div class="da-res-grid">${renderCards(official, "badge-running")}</div>
            </div>`
         : ""
@@ -272,7 +274,7 @@ function renderDisplayAudioResources(container, resources, { closeModal = false 
     ${
       community.length
         ? `<div class="da-res-section">
-             <h3>European Communities &amp; EUR.D2V Guides</h3>
+             <h3>Regional Communities &amp; D2V Guides (${regLabel})</h3>
              <div class="da-res-grid">${renderCards(community, "badge-queued")}</div>
            </div>`
         : ""
@@ -675,11 +677,15 @@ if (els.daResourcesBtn && els.daResourcesModal && els.daResourcesCloseBtn && els
     els.daResourcesModal.classList.remove("hidden");
     els.daResourcesModalBody.innerHTML = '<p class="muted">Loading Display Audio resources...</p>';
     try {
+      const region = els.regionSelect.value || "EU";
       const res = await fetch(
-        `/api/display-audio/resources?brand=${encodeURIComponent(state.brand)}&region=EU`
+        `/api/display-audio/resources?brand=${encodeURIComponent(state.brand)}&region=${encodeURIComponent(region)}`
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Failed to load resources");
+      if (els.daResourcesModalTitle) {
+        els.daResourcesModalTitle.textContent = `Display Audio Resources — ${data.region} (${String(data.brand || "").toUpperCase()})`;
+      }
       renderDisplayAudioResources(els.daResourcesModalBody, data, { closeModal: true });
     } catch (err) {
       els.daResourcesModalBody.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;

@@ -471,19 +471,43 @@ async def test_download_display_audio_retries_and_resumes(
     assert any("Retry 1/3" in line for line in logs)
 
 
-def test_get_display_audio_resources_filters_by_brand() -> None:
+def test_get_display_audio_resources_filters_by_brand_and_region() -> None:
     hm = get_display_audio_resources("hyundai", "EU")
     assert hm["region"] == "EU"
     assert "EUR.D2V" in str(hm["summary"])
     hm_official_urls = {r["url"] for r in hm["official_portals"]}  # type: ignore[index]
+    assert "https://update.hyundai.com/EU/EN/home" in hm_official_urls
     assert "https://service.hyundai-motor.com" in hm_official_urls
     assert "https://www.kia-hotline.com" not in hm_official_urls
     assert any(r["url"] == "https://www.hyundaiboard.de" for r in hm["community_resources"])  # type: ignore[index]
 
     km = get_display_audio_resources("kia", "EU")
     km_official_urls = {r["url"] for r in km["official_portals"]}  # type: ignore[index]
+    assert "https://update.kia.com/EU/EN/home" in km_official_urls
     assert "https://www.kia-hotline.com" in km_official_urls
     assert "https://service.hyundai-motor.com" not in km_official_urls
     assert any(r["url"] == "https://forum.kia-motors.pl" for r in km["community_resources"])  # type: ignore[index]
 
     assert [r["code"] for r in hm["public_regions"]] == ["US", "CA", "AU", "KR"]  # type: ignore[index]
+
+    # Verify each non-public region returns region-specific official portals and communities
+    regional_checks = [
+        ("hyundai", "NZ", "https://www.hyundai.co.nz", "https://www.hyundai-forums.com"),
+        ("kia", "ME", "https://www.kia-uae.com", "https://www.kia-forums.com"),
+        ("hyundai", "BR", "https://www.hyundai.com.br", "https://clubehb20.com.br"),
+        ("hyundai", "MX", "https://www.hyundai.com.mx", "https://www.hyundai-forums.com"),
+        ("hyundai", "IN", "https://www.hyundai.co.in", "https://www.team-bhp.com"),
+        ("kia", "IN", "https://www.kia.com/in", "https://www.team-bhp.com"),
+        ("hyundai", "ID", "https://www.hyundai.com/id", "https://www.serayamotor.com"),
+        ("kia", "SG", "https://www.kia.com/sg", "https://www.mycarforum.com"),
+        ("hyundai", "JP", "https://www.hyundai.com/jp", "https://minkara.carview.co.jp"),
+        ("hyundai", "RU", "https://update.hyundai.com/RU/RU/Main", "https://4pda.to"),
+        ("hyundai", "TR", "https://www.hyundai.com/tr", "https://www.hyundaiclubtr.com"),
+        ("kia", "TR", "https://www.kia.com.tr", "https://www.kiaclubtr.com"),
+    ]
+    for brand, region, expected_official, expected_community in regional_checks:
+        data = get_display_audio_resources(brand, region)
+        off_urls = {r["url"] for r in data["official_portals"]}  # type: ignore[index]
+        com_urls = {r["url"] for r in data["community_resources"]}  # type: ignore[index]
+        assert expected_official in off_urls, f"Missing {expected_official} for {brand}/{region}"
+        assert expected_community in com_urls, f"Missing {expected_community} for {brand}/{region}"
