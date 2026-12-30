@@ -1,0 +1,66 @@
+name: Sync Release Notes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "RELEASE_NOTES_v*.md"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional tag to sync (e.g. v1.1.0). Leave empty to sync all RELEASE_NOTES_v*.md files."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  sync-notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update GitHub Release notes from RELEASE_NOTES_v*.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          FILES=()
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" && -n "${INPUT_TAG}" ]]; then
+            FILES=("RELEASE_NOTES_${INPUT_TAG}.md")
+          elif [[ "${EVENT_NAME}" == "push" && -n "${BEFORE_SHA}" && "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]]; then
+            while IFS= read -r f; do
+              [[ -f "${f}" ]] && FILES+=("${f}")
+            done < <(git diff --name-only "${BEFORE_SHA}" "${AFTER_SHA}" -- 'RELEASE_NOTES_v*.md')
+          else
+            FILES=(RELEASE_NOTES_v*.md)
+          fi
+
+          if [[ ${#FILES[@]} -eq 0 ]]; then
+            echo "No matching RELEASE_NOTES_v*.md files to sync."
+            exit 0
+          fi
+
+          for file in "${FILES[@]}"; do
+            if [[ ! -f "${file}" ]]; then
+              echo "Skipping missing file: ${file}"
+              continue
+            fi
+            tag="${file#RELEASE_NOTES_}"
+            tag="${tag%.md}"
+            if gh release view "${tag}" >/dev/null 2>&1; then
+              echo "Updating release notes for ${tag} from ${file}..."
+              gh release edit "${tag}" --notes-file "${file}"
+            else
+              echo "Release ${tag} does not exist yet; skipping ${file}."
+            fi
+          done

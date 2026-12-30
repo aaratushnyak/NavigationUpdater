@@ -217,8 +217,14 @@ jobs:
               fi
             done
           fi
+          NOTES_FILE="RELEASE_NOTES_${GITHUB_REF_NAME}.md"
           TAG_NOTES="$(git tag -l --format='%(contents)' "${GITHUB_REF_NAME}")"
-          if [[ -n "${TAG_NOTES}" ]]; then
+          if [[ -f "${NOTES_FILE}" ]]; then
+            gh release create "${GITHUB_REF_NAME}" release-assets/* \
+              --title "NavigationUpdater ${GITHUB_REF_NAME}" \
+              --notes-file "${NOTES_FILE}" \
+              ${EXTRA_FLAGS}
+          elif [[ -n "${TAG_NOTES}" ]]; then
             gh release create "${GITHUB_REF_NAME}" release-assets/* \
               --title "NavigationUpdater ${GITHUB_REF_NAME}" \
               --notes "${TAG_NOTES}" \
