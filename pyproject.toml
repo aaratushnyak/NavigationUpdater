@@ -3,13 +3,13 @@ name = "navigation-updater"
 version = "1.1.0"
 description = "Pure Python Web UI & Docker downloader for Hyundai, Kia, and Genesis navigation updates on Linux."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Anton Ratushniak" },
 ]
 requires-python = ">=3.13"
 classifiers = [
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -34,6 +34,7 @@ desktop = [
 ]
 dev = [
     "pytest>=8.3.0",
+    "httpx2",
 ]
 
 [tool.setuptools.packages.find]
