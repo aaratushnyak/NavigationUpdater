@@ -113,10 +113,15 @@ Open **http://localhost:8080** in your browser.
 ## Preparing the USB Drive for Your Car
 
 1. Format your USB flash drive as **exFAT** for Navigation updates (required for multi-GB firmware files), or **FAT32** for Display Audio (`No Nav • FAT32`) updates.
+
+   There should be no partitions on the drive, i.e on Linux, for a drive that is available as /dev/sdX, run `mkfs -t exfat /dev/sdX` to format it.
 2. Either:
    - Copy the **contents** of `./downloads/<brand>_<model>/` (including the `.ver` file) into the root of the USB drive, **or**
    - In Desktop mode, click **Choose Folder / USB** and select the USB drive directly (set **Subfolder** to `.`), **or**
    - In `docker-compose.yml`, mount your USB drive to `/downloads` (e.g. `/media/user/USB_DRIVE:/downloads`) and set **Subfolder** to `.`.
+
+Regardless of method, ensure that **all files**, including any hidden ones such as `.lge.upgrade.xml` are copied to the flash drive,
+or the drive will not be recognized by the car.
 
 ---
 
